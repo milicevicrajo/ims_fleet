@@ -23,6 +23,7 @@ from ..support.fuel import (
     format_omv_receipt_number,
 )
 from ..support.garaza import get_vehicle_center_code, get_vehicle_latest_organizational_unit
+from ..support.putni_nalog_gorivo import period_goriva
 
 
 EMPLOYEE_ROLE_SLUG = "zaposleni"
@@ -316,23 +317,20 @@ class VehicleTravelOrderDetailView(VehicleTravelOrderEmployeeAccessMixin, LoginR
         center_code = get_vehicle_center_code(order.vehicle)
         period_start = order.created_at
         period_end = order.closed_at or timezone.localdate()
-        # Tocenje na dan smene ide samo u nalog koji se tog dana zatvara, da se isto
-        # tocenje ne bi pojavilo na dva obracuna (od 27.10.2026., V-23).
-        fuel_start = period_start
-        if VehicleTravelOrder.objects.filter(vehicle_id=order.vehicle_id, closed_at=period_start).exclude(pk=order.pk).exists():
-            fuel_start = period_start + datetime.timedelta(days=1)
-        start_dt = datetime.datetime.combine(fuel_start, datetime.time.min)
-        end_dt = datetime.datetime.combine(period_end, datetime.time.max)
-        if timezone.is_naive(start_dt):
-            start_dt = timezone.make_aware(start_dt)
-        if timezone.is_naive(end_dt):
-            end_dt = timezone.make_aware(end_dt)
-
         registration_number = (
             order.vehicle.traffic_cards.order_by("-issue_date", "-id")
             .values_list("registration_number", flat=True)
             .first()
         )
+        # Tocenje na dan smene ide samo na jedan obracun: u nalog koji se tog dana zatvara
+        # (od 27.10.2026., V-23), a za vozila iz izuzetka u nalog koji se tog dana otvara.
+        fuel_start, fuel_end = period_goriva(order, period_end, registration_number)
+        start_dt = datetime.datetime.combine(fuel_start, datetime.time.min)
+        end_dt = datetime.datetime.combine(fuel_end, datetime.time.max)
+        if timezone.is_naive(start_dt):
+            start_dt = timezone.make_aware(start_dt)
+        if timezone.is_naive(end_dt):
+            end_dt = timezone.make_aware(end_dt)
 
         omv_vehicle_filter = Q()
         nis_vehicle_filter = Q()
@@ -388,6 +386,7 @@ class VehicleTravelOrderDetailView(VehicleTravelOrderEmployeeAccessMixin, LoginR
                 "period_start": period_start,
                 "period_end": period_end,
                 "fuel_start": fuel_start,
+                "fuel_end": fuel_end,
                 "previous_order": previous_order,
                 "registration_number": registration_number,
                 "center_code": center_code,

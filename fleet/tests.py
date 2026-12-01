@@ -2548,6 +2548,73 @@ class VehicleTravelOrderConsumptionTests(TestCase):
 		self.assertEqual(new_context["fuel_start"], datetime.date(2026, 9, 15))
 		self.assertEqual(old_context["fuel_start"], datetime.date(2026, 8, 27))
 
+	def test_fueling_on_handover_day_counts_on_opening_order_for_excepted_vehicle(self):
+		# BG3380-NU (od 30.11.2026.): tocenje na dan smene ide u naredni obracun.
+		TrafficCard.objects.create(
+			vehicle=self.vehicle,
+			registration_number="BG3380-NU",
+			issue_date=datetime.date(2026, 6, 25),
+			valid_until=datetime.date(2031, 1, 1),
+			traffic_card_number="TC-BIGSTER",
+			serial_number="SER-BIGSTER",
+			owner="IMS",
+			homologation_number="HOM-BIGSTER",
+		)
+		old_order = VehicleTravelOrder.objects.create(
+			created_at=datetime.date(2026, 10, 26),
+			closed_at=datetime.date(2026, 11, 23),
+			start_mileage=8231,
+			end_mileage=9718,
+			employee=self.employee,
+			vehicle=self.vehicle,
+		)
+		new_order = VehicleTravelOrder.objects.create(
+			created_at=datetime.date(2026, 11, 23),
+			closed_at=datetime.date(2026, 11, 30),
+			start_mileage=9718,
+			end_mileage=13184,
+			employee=self.employee,
+			vehicle=self.vehicle,
+		)
+		# Poslednji nalog je zatvoren bez naslednika: zadrzava tocenje sa svog poslednjeg dana.
+		for voucher, day, liters in (
+			("R1", datetime.date(2026, 11, 10), "40.26"),
+			("R2", datetime.date(2026, 11, 23), "38.26"),
+			("R3", datetime.date(2026, 11, 30), "20.00"),
+		):
+			TransactionOMV.objects.create(
+				vehicle=self.vehicle,
+				issuer="OMV",
+				customer="IMS",
+				card="123",
+				license_plate_no="BG3380-NU",
+				transaction_date=timezone.make_aware(datetime.datetime.combine(day, datetime.time(18, 21))),
+				product_inv="OMV EVRO DIZEL",
+				quantity=Decimal(liters),
+				gross_cc=Decimal("9000.00"),
+				voucher=voucher,
+				unit_price=Decimal("200.00"),
+				amount=Decimal("9000.00"),
+			)
+
+		def context_for(order):
+			request = self.factory.get("/")
+			request.user = AnonymousUser()
+			view = VehicleTravelOrderDetailView()
+			view.request = request
+			view.object = order
+			return view.get_context_data()
+
+		old_context = context_for(old_order)
+		new_context = context_for(new_order)
+
+		self.assertEqual(old_context["total_liters"], Decimal("40.26"))
+		self.assertEqual(old_context["fuel_end"], datetime.date(2026, 11, 22))
+		self.assertEqual(old_context["period_end"], datetime.date(2026, 11, 23))
+		self.assertEqual(new_context["total_liters"], Decimal("58.26"))
+		self.assertEqual(new_context["fuel_start"], datetime.date(2026, 11, 23))
+		self.assertEqual(new_context["fuel_end"], datetime.date(2026, 11, 30))
+
 	def test_detail_context_includes_previous_closed_order_for_same_vehicle(self):
 		previous_order = VehicleTravelOrder.objects.create(
 			created_at=datetime.date(2026, 4, 20),

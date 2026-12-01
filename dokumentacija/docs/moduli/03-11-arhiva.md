@@ -12,7 +12,7 @@
 
 Prvi deo plana, **faza 1**: šifarnik Liste kategorija i delovodnik sa pisarnicom. Modul radi
 **uporedo** sa sadašnjim načinom vođenja delovodnika (programa za delovodnik nema), kao probni rad.
-Elektronski delovodnik počinje 01.01.2027. od broja 1, bez uvoza ranijih godina (plan, odeljak 12; O-2 zatvoreno
+Elektronski delovodnik počinje 01.01.2028. (pomereno sa 01.01.2027, revizija plana 26.11.2026.) od broja 1, bez uvoza ranijih godina (plan, odeljak 12; O-2 zatvoreno
 05.10.2026.).
 
 | Ekran | Adresa | Šta radi |

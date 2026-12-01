@@ -4,8 +4,10 @@ Kancelarijsko i arhivsko poslovanje, elektronska overa i čuvanje.
 
 Datum: 01.10.2026. Dopunjeno 05.10.2026. internim pravilnikom o arhivskom poslovanju (odeljak 4.5), 07.10.2026.
 prezentacijama o e-arhiviranju (odeljak 4.7) i 11.10.2026. odlukama za faze 0–2 (O-1, O-4, O-5, O-6, O-11, O-20, O-21, O-22, O-23, O-26; Kancelarko).
+**Revidirano 26.11.2026. (odeljak 1.0): prvo arhivska knjiga, elektronski delovodnik se pomera na 01.01.2028.**
 Status: **VAŽEĆI PLAN modula Arhiva** (od 11.10.2026.) — jedini plan po kom se radi. Faza 1 (šifarnik i
-delovodnik) je urađena; ostale faze čekaju odluke iz odeljka 1.
+delovodnik) je urađena u kodu, ali nije u upotrebi; od 26.11.2026. radi se faza 6a (arhivska knjiga), a ostale
+faze čekaju odluke iz odeljka 1. **Gde se rokovi u ostatku dokumenta ne slažu sa odeljkom 1.0, važi odeljak 1.0.**
 Za koga: Uprava i kadrovska/arhivska služba (odluke u odeljcima 0, 1, 3, 5 i 14), programeri (odeljci 6–13).
 
 Ovaj dokument spaja i zamenjuje dva radna plana iz foldera `aRhiva-docs`:
@@ -74,6 +76,68 @@ KROZ SVE — Elektronski dokument    priprema (PDF/A) → overa pečatom → vre
 ---
 
 ## 1. Pre početka: šta pribaviti i šta odlučiti
+
+### 1.0 Revizija 26.11.2026. — prvo arhivska knjiga
+
+**Ovaj odeljak ima prednost nad rokovima u ostatku dokumenta.**
+
+**Stanje na 26.11.2026.**
+
+- Od 12.10.2026. nije ništa rađeno ni odlučivano. Dokumenti sa pitanjima (A–F za arhivsku službu, U1–U7 za upravu)
+  **nisu poslati**, pa nema nijednog odgovora.
+- Faza 1 postoji u kodu, ali nije u upotrebi: u bazi nema uvezene Liste kategorija, nijedne knjige i nijednog upisa
+  (provereno 26.11.2026.). Probni rad nije počeo.
+- Prošli su rokovi 31.10. (A, B, D; ponude za pečat i žig; skladište) i 15.11. (C, E; nacrt izmene pravilnika; uvoz
+  Liste). Rokovi 30.11. (rešenja iz tačke 12b, ovlašćeni arhivar U5, ugovor za pečat) neće biti ispunjeni.
+- Izvorni fajlovi iz fascikle `aRhiva-docs` (Lista kategorija od 10.03.2023, IU 03, `Delovodnik 2024.xlsx`, izveštaj o
+  spornim stavkama) više nisu na radnom računaru. U `podaci/dokumenti/arhiva/` su samo dva pravilnika i dve
+  prezentacije. Listu treba pribaviti ponovo.
+- **U arhivskoj službi rade Fedota i Miloš** (podatak od 26.11.2026.); njima idu pitanja A1–A8 i B1. Da li baš oni
+  rade u Kancelarku i ko je poslao prepis za 2025. — potvrditi sa njima. Arhivska knjiga se vodi **u papirnim
+  knjigama i u Kancelarku**; moguće je da Kancelarko služi samo za slanje prepisa (nepotvrđeno). Ako su raniji upisi
+  samo na papiru, „uvoz ranijih upisa” (odluka 3) znači prekucavanje, pa se obim odlučuje kad se vidi šta je u
+  Kancelarku. Trag iz knjiženja: Paragraf Lex doo Novi Sad fakturiše krajem decembra na
+  šifru posla `821001` Pravni i kadrovski poslovi (centar 82) — 69.190,00 din (28.12.2024.) i 70.290,00 din
+  (28.12.2025, faktura 2525146-10), uz 8.280,00 din (25.12.2025, faktura 2525038-10). Iz knjiženja se ne vidi koja
+  stavka je Kancelarko, a koja pravna baza; to piše u specifikaciji fakture. Naredna faktura se očekuje krajem
+  decembra 2026.
+
+**Odluke 26.11.2026.**
+
+1. **Radi se samo arhivska knjiga (faza 6a).** Cilj: arhivska knjiga za 2026. upisana u aplikaciji i prepis poslat
+   Državnom arhivu Srbije do 30.04.2027.
+2. **Elektronski delovodnik se pomera na 01.01.2028.**, po pravilu iz odeljka 15 (odluke kasne posle 31.10; knjiga se
+   ne deli usred godine). Za godinu dana se pomeraju faze 2 i 9, probni rad (jesen 2027.) i izmena pravilnika,
+   korak 1 (doneti do 20.12.2027.). Faze 3–5 (overa, digitalizacija) ne počinju pre delovodnika; nabavka pečata i žiga
+   nije pokrenuta.
+3. **Arhivska knjiga u aplikaciji je cela knjiga:** svi raniji upisi se uvoze iz Kancelarka, a redni broj se
+   nastavlja. Faza 6a zato dobija **uvoz ranijih upisa**, ne samo preuzimanje poslednjeg rednog broja. Razlog: u
+   stare redove se kasnije upisuju izlučivanje i predaja (rubrike 10 i 11), pa Kancelarko ne može da se ugasi dok
+   knjiga stoji na dva mesta.
+
+**Redosled rada — arhivska knjiga** (rokovi su predlog)
+
+| # | Šta | Ko | Rok | Zavisi od |
+|---|---|---|---|---|
+| 1 | Poslati pitanja A1–A8 i B1 Fedoti i Milošu (arhivska služba); potvrditi da oni rade u Kancelarku, na kom računaru i šta je plaćeno (specifikacije faktura Paragraf Lex) | IT | 02.12.2026. | — |
+| 2 | Uvid u Kancelarko: izvoz cele arhivske knjige, snimci ekrana, primerak prepisa poslatog 2026. za 2025. sa propratnim dopisom, poslednji redni broj, kojim putem se šalje i ko potpisuje (A1–A5) | IT sa arhivskom službom | 09.12.2026. | 1 |
+| 3 | Lista kategorija od 10.03.2023. (`.doc` i overeni PDF) i **broj i datum saglasnosti** Državnog arhiva (B1) | Arhivska služba | 09.12.2026. | — |
+| 4 | Pitanje Državnom arhivu: da li prepis za 2026. ide preko eArhiv-a, u kom formatu, kako se dobija pristup i da li se učitava Lista (O-17, A6). Ovlašćenog arhivara određuje direktor (U5). | Arhivska služba, direktor | upit 11.12.2026; pristup 31.01.2027. | 2 |
+| 5 | Uvoz Liste u šifarnik, **cele, kako je odobrena**. Sporne stavke B2–B9 ne zadržavaju arhivsku knjigu: arhivar bira stavku pri upisu, a „preporučene” stavke trebaju tek delovodniku. | IT | 16.12.2026. | 3 |
+| 6 | Faza 6a u aplikaciji: `UpisArhivskeKnjige`, `Stvaralac`, ručni unos, **uvoz ranijih upisa**, izvoz po obrascu AK (Excel i PDF) | IT | 31.01.2027. | 2, 5 |
+| 7 | Format za eArhiv, ako ga Državni arhiv traži | IT | 28.02.2027. | 4 |
+| 8 | Upis materijala nastalog u 2026: papirni upisuje arhivar; za elektronski IT daje broj dokumenata i MB po kategoriji (SEF fakture, dokumenti iz aplikacije) | Arhivar, IT | 15.03.2027. | 6 |
+| 9 | Uporedni prepis: aplikacija prema Kancelarku. Ako nije isti, 2026. se šalje iz Kancelarka. | Arhivar, IT | 31.03.2027. | 8 |
+| 10 | Slanje prepisa Državnom arhivu Srbije | Arhivar; potpisuje ovlašćeno lice | 30.04.2027. | 9 |
+
+**Uporedo, pre slanja prepisa:** rešenje o odgovornom stručnom licu (tačka 12b); izmena čl. 43 i 44 internog
+pravilnika (arhivska knjiga se vodi u aplikaciji, 11 rubrika obrasca AK, Državni arhiv Srbije, dužni metri — O-29),
+kao mala zasebna izmena; odluka da se Kancelarko ne otkazuje dok aplikacija jednom uspešno ne pošalje prepis (U7).
+
+**Šta ova revizija ne odlaže.** Akti koje Zakon o arhivskoj građi traži nezavisno od aplikacije (tačke 12b, 12c,
+12d, 17a, 17d) imaju svoje rokove, koji prolaze. Uprava treba da zna da su otvoreni.
+
+**Šta od poslatih pitanja ostaje sada:** A1–A8 i B1. Ostalo (B2–B9, C, D, E, U3 korak 1) ide uz delovodnik, u 2027.
 
 ### 1.1 Kako čitati ovaj odeljak
 
@@ -970,9 +1034,15 @@ Svaka faza se isporučuje posebno, sa testovima (`--settings=ims_erp.settings.te
 | **6 — Fizička arhiva** (koraci 5–9) | Primopredaja, prijem, jedinice sa QR nalepnicom, lokacije; **povezivanje arhivske knjige iz faze 6a** sa jedinicama i predmetima (izmenjeno 07.10.2026.: sama knjiga je izdvojena u fazu 6a) | 2, 6a | Arhiva u sistemu |
 | **7 — Dugoročno čuvanje** | Obnova žigova, provera integriteta, revalidacija, izveštaj „ističe u 90 dana“, provera rezervne kopije i probno vraćanje. Sve na lokalnom serveru; pružalac čuvanja se ne koristi. | 3, 5 | Ispunjen Pravilnik čl. 5–8 za čuvanje na lokalnom serveru |
 | **8 — Praćenje i izlučivanje** (koraci 10–14) | Reversi, rokovi, izlučivanje sa saglasnošću (papir se uništava samo **izlučivanjem po isteku roka**, ne posle digitalizacije), popis sa rednim brojem iz arhivske knjige i Liste, predaja nadležnom arhivu uz izvoz delovodnika, izveštaji | 6, 7, O-10, O-26 | Zatvoren ceo tok |
-| **9 — Početak elektronskog delovodnika** | Knjige za 2027. otvorene od broja 1, obuka, izmena IU 03. **Nema uvoza** ranijih godina delovodnika (programa za delovodnik nema, O-2); ranije evidencije ostaju gde su. Arhivska knjiga iz Kancelarka — faza 6a. **Datum početka: 01.01.2027.** | 1, 2 | Jedan delovodnik, u aplikaciji |
+| **9 — Početak elektronskog delovodnika** | Knjige za 2027. otvorene od broja 1, obuka, izmena IU 03. **Nema uvoza** ranijih godina delovodnika (programa za delovodnik nema, O-2); ranije evidencije ostaju gde su. Arhivska knjiga iz Kancelarka — faza 6a. **Datum početka: 01.01.2028.** (pomereno sa 01.01.2027, revizija 26.11.2026.) | 1, 2 | Jedan delovodnik, u aplikaciji |
 
-**Okvirni redosled:**
+**Okvirni redosled, revidiran 26.11.2026. (odeljak 1.0):**
+- **do 30.04.2027:** samo faza 6a, proširena uvozom ranijih upisa iz Kancelarka; u aplikaciji gotova do 31.01.2027;
+- **jesen 2027:** probni rad delovodnika, faze 0, 1 i 2; izmena pravilnika, korak 1, do 20.12.2027;
+- **01.01.2028:** faza 9, početak elektronskog delovodnika;
+- **posle toga:** faze 3–8, redosledom iz tabele.
+
+**Raniji redosled (do 26.11.2026, ne važi):**
 - **pre 01.01.2027:** faze 0, 1, 2 i 9; uporedo 3 i prvi deo faze 4 (rešenja);
 - **prvi kvartal 2027:** 5 i ostatak faze 4; **6a do 31.03.2027**, da arhivista upiše 2026. i pošalje prepis do 30.04.2027
   (dodato 07.10.2026.);

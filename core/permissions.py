@@ -192,8 +192,8 @@ def sync_radne_liste_role():
     return role
 
 
-# Bolovanja (od 02.11.2026.): samo pregled bolovanja, bez uvoza iz RFZO. Obuhvat daje dodela uloge.
-BOLOVANJA_CODES = ("hr:sick_leave_list",)
+# Bolovanja (od 02.11.2026.): pregled bolovanja; od 01.12.2026. i uvoz iz RFZO. Obuhvat pregleda daje dodela uloge.
+BOLOVANJA_CODES = ("hr:sick_leave_list", "hr:sick_leave_import")
 
 
 def sync_bolovanja_role():
@@ -201,7 +201,7 @@ def sync_bolovanja_role():
     role, _ = Role.objects.get_or_create(
         slug="bolovanja",
         defaults={"name": "Bolovanja", "is_active": True,
-                  "description": "Pregled bolovanja (bez uvoza iz RFZO), za obuhvat iz dodele uloge."},
+                  "description": "Pregled bolovanja i uvoz iz RFZO, za obuhvat iz dodele uloge."},
     )
     if not role.is_active:
         role.is_active = True

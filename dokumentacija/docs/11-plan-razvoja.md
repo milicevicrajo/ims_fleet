@@ -15,7 +15,7 @@ U projektu postoje razrađeni planovi; prvi su nastali pre ove dokumentacije:
 | **Centralna organizacija i dozvole (V2)** | [`plan-organizacije-i-dozvola-v2.md`](../plan-organizacije-i-dozvola-v2.md) | **Aktuelan plan za realizaciju** |
 | **Prelazak na registar — čitanje, prava, gašenje stare organizacije** | [`plan-prelaska-na-registar.md`](../plan-prelaska-na-registar.md) | **Naredni korak** (od 25.09.2026.), razrađuje V2 korake 2–9 |
 | Centralizacija organizacije i šifara posla | [`plan-centralizacije-organizacije.md`](../plan-centralizacije-organizacije.md) | Prethodna verzija, poslovna pravila i dalje važe |
-| **Modul Arhiva — delovodnik, arhiva, el. overa i čuvanje** | [`moduli/03-11-arhiva-plan.md`](moduli/03-11-arhiva-plan.md) | **Važeći plan** (11.10.2026.); faza 1 urađena, elektronski delovodnik od 01.01.2027. |
+| **Modul Arhiva — delovodnik, arhiva, el. overa i čuvanje** | [`moduli/03-11-arhiva-plan.md`](moduli/03-11-arhiva-plan.md) | **Važeći plan** (11.10.2026, revidiran 26.11.2026.); faza 1 urađena u kodu, nije u upotrebi. **Prvo arhivska knjiga** (faza 6a, prepis do 30.04.2027.); elektronski delovodnik pomeren na 01.01.2028. |
 | Prelazak Naplate na lokalni izvor | `naplata-lokalni-izvor-plan.md` (uklonjen, git `06f60c2`) | Delimično izvedeno |
 | Nova Naplata — Potraživanja | `naplata-nova-aplikacija-plan.md` (uklonjen, git `06f60c2`) | **Izvedeno**, u paralelnom radu |
 

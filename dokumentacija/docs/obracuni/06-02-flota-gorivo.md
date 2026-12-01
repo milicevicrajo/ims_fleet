@@ -1121,7 +1121,8 @@ Garaža, služba voznog parka, sam zaposleni koji je zadužio vozilo.
 
 ```
  Zaduženje vozila (period: created_at → closed_at ili danas;
-                  dan smene pripada nalogu koji se tog dana zatvara)
+                  dan smene pripada nalogu koji se tog dana zatvara;
+                  za BG3380-NU nalogu koji se tog dana otvara)
             │
             ├─► OMV transakcije u periodu  (bez AdBlue, prečišćene V-06)
             └─► NIS transakcije u periodu  (bez AdBlue)
@@ -1148,6 +1149,18 @@ Otvoren nalog se obračunava **do danas**. [P]
 > Točenje sa dana smene ide **samo u nalog koji se tog dana zatvara**. Ranije su obe granice
 > bile uključene, pa se isto točenje pojavljivalo na dva obračuna. Datum perioda na ekranu i
 > na štampi ostaje datum otvaranja, uz napomenu „gorivo od …“. Odobreno pisano 27.10.2026.
+
+> **[P] Izuzetak po vozilu (od 30.11.2026.):** za vozila iz spiska
+> `TOCENJE_NA_DAN_SMENE_U_NAREDNI_NALOG` ([`fleet/support/putni_nalog_gorivo.py`](../../../fleet/support/putni_nalog_gorivo.py))
+> važi obrnuto — točenje sa dana smene ide **u naredni obračun**, tj. u nalog koji se tog dana
+> **otvara**; nalog koji se zatvara broji gorivo do prethodnog dana, uz napomenu „gorivo do …“.
+> Na spisku je **BG3380-NU (Dacia Bigster)**; vozilo se prepoznaje po poslednjoj registarskoj
+> oznaci (`format_license_plate`). Nalog zatvoren **bez naslednika tog dana** zadržava svoj
+> poslednji dan, da točenje ne ostane ni na jednom obračunu. Odobreno pisano 30.11.2026.
+>
+> Primer (BG3380-NU): nalog 26.10–23.11.2026. (kraj 9.718 km), sledeći 23.11–30.11.2026.
+> Točenje 23.11. u 18:21, 38,26 l, na 9.731 km — posle predaje vozila. Do 30.11.2026. bilo je na
+> nalogu koji se zatvara; sada je na nalogu 23.11–30.11, a prethodni broji gorivo do 22.11.
 
 **Korak 2 — pronalaženje transakcija.** Vozilo se traži na **dva načina istovremeno** [P]:
 
@@ -1285,6 +1298,7 @@ Transakcije u periodu (bez AdBlue):
 | AdBlue | Izuzet | Namerno |
 | `gross_cc` prazan, `amount` popunjen | Koristi se `amount` | Odstupanje od V-04 |
 | Preklapajuća zaduženja istog vozila | Ista transakcija ulazi u **oba** naloga | Dvostruko računanje |
+| Točenje na dan smene, vozilo BG3380-NU | Ide u nalog koji se tog dana **otvara** (naredni obračun) | Namerno, izuzetak po vozilu |
 
 > **Najveći rizik [Z]:** hvatanje po registarskoj oznaci. Ako je tablica nekada pripadala
 > drugom vozilu, mogu se povući tuđe transakcije. Kontrolna tabla flote zato ima
@@ -1300,6 +1314,7 @@ Transakcije u periodu (bez AdBlue):
 | Iznos je bruto, sa `amount` kao rezervom | Potvrđeno | `…:261` | — |
 | Potrošnja = litri / put × 100 | Potvrđeno | `…:336` | — |
 | Štampa najviše 60 transakcija | Potvrđeno | `…:341-348` | — |
+| Dan smene: nalog koji se zatvara; za BG3380-NU nalog koji se otvara | Potvrđeno | `fleet/support/putni_nalog_gorivo.py`, `fleet/tests.py` | — |
 | Zašto se hvata i po tablici | **Zaključeno** | Nije komentarisano | Potvrditi namenu |
 | Da li je dvostruko računanje kod preklapanja prihvatljivo | **Nepotvrđeno** | — | **Q15** |
 
