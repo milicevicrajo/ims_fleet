@@ -97,11 +97,40 @@ class SickLeaveImportTests(TestCase):
         self.load()
         with self.assertRaises(ValidationError):self.load(source_date=date(2026,9,9))
 
-    def test_missing_and_ambiguous_jmbg_are_not_guessed(self):
-        employee(2)
-        batch=self.load(source_row(),source_row('101',jmbg='0000000000009'))
-        self.assertEqual(batch.unlinked_count,2)
-        self.assertEqual(SickLeave.objects.filter(employee__isnull=True).count(),2)
+    def test_missing_jmbg_is_not_guessed(self):
+        batch=self.load(source_row('101',jmbg='0000000000009'))
+        self.assertEqual(batch.unlinked_count,1)
+        self.assertEqual(SickLeave.objects.get().matching_note,'Zaposleni nije pronađen po JMBG-u')
+
+    def test_osoba_sa_vise_zaposlenja_vezuje_se_za_aktivno(self):
+        # Od 01.12.2026.: jedna osoba, više zaposlenja (ponovni prijem) — bolovanje ide na aktivno zaposlenje.
+        Employee.objects.filter(pk=self.employee.pk).update(date_of_joining=date(2022,10,11))
+        staro=employee(2)
+        Employee.objects.filter(pk=staro.pk).update(is_active=False,date_of_joining=date(1997,5,6))
+        batch=self.load()
+        self.assertEqual(batch.unlinked_count,0)
+        leave=SickLeave.objects.get()
+        self.assertEqual(leave.employee,self.employee)
+        self.assertEqual(leave.matching_note,'')
+
+    def test_bez_aktivnog_zaposlenja_vezuje_se_za_poslednje_uz_napomenu(self):
+        Employee.objects.filter(pk=self.employee.pk).update(is_active=False,date_of_joining=date(2022,10,11))
+        staro=employee(2)
+        Employee.objects.filter(pk=staro.pk).update(is_active=False,date_of_joining=date(1997,5,6))
+        self.load()
+        leave=SickLeave.objects.get()
+        self.assertEqual(leave.employee,self.employee)
+        self.assertEqual(leave.matching_note,'Nema aktivnog zaposlenja — povezano sa poslednjim')
+
+    def test_ponovni_uvoz_povezuje_ranije_nepovezano_sa_aktivnim(self):
+        staro=employee(2)
+        Employee.objects.filter(pk=staro.pk).update(is_active=False,date_of_joining=date(1997,5,6))
+        SickLeave.objects.create(rfzo_id='100',personal_number='0000000000001',start_date=date(2026,8,30),
+            end_date=date(2026,9,2),source_status='Zaključeno',source_total_days=4,source_date=date(2026,9,10),
+            matching_note='Više zaposlenih sa istim JMBG-om')
+        batch=self.load()
+        self.assertEqual(batch.updated_count,1)
+        self.assertEqual(SickLeave.objects.get().employee,self.employee)
 
     def test_repeat_resolves_previously_unmatched_employee(self):
         self.load(source_row(jmbg='0000000000002'))

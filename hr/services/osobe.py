@@ -37,9 +37,14 @@ def _redosled(e):
             -(e.date_of_joining.toordinal() if e.date_of_joining else 0), -e.employee_code)
 
 
+def glavno_od(zaposlenja):
+    """Glavno među datim zaposlenjima iste osobe: aktivno, radni odnos, poslednji prijem; None ako ih nema."""
+    return min(zaposlenja, default=None, key=_redosled)
+
+
 def glavno_zaposlenje(osoba):
     """Zaposlenje koje daje lične podatke osobe: aktivno, radni odnos, poslednji prijem."""
-    return min(osoba.zaposlenja.all(), default=None, key=_redosled)
+    return glavno_od(osoba.zaposlenja.all())
 
 
 def jedan_po_osobi(zaposlenja):

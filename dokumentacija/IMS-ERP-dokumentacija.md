@@ -2324,7 +2324,7 @@ Vodi **zaposlene i njihovo radno vreme**:
 | **Analitika zaposlenih** | Od 05.10.2026.: pol, starosna piramida i histogram, rasponi po deset godina, prosečna starost (ukupno, žene, muškarci), stručna sprema (izvedena iz zanimanja), starost po spremi, staž u Institutu, radni odnos i OJ; PDF fajl (A4, zaglavlje i broj strane na svakoj strani) i Excel ([K-10](#66-kadrovi--obračuni)) |
 | **Evidencija prolazaka** | Od 05.10.2026. za dan sa problemom ili bez prolaza na radni dan upisuje se **komentar** (vidi se i u prilogu). Prikaz dnevnih sati iz sistema kontrole pristupa, uz spisak problema; od 01.10.2026. štampa se i kao **prilog radne liste** (A4 uspravno: svaki prolaz sa vremenom, sati po danu, praznici, bolovanja, putni nalozi, potpisi zaposlenog i rukovodioca). Ako izvor prolazaka nije dostupan, prilog to piše i ne prilaže se. |
 | **Godišnji odmori** | Dodele i rešenja preuzeti iz obračuna zarada |
-| **Bolovanja** | Uvoz RFZO Excel izvoza, povezivanje po JMBG |
+| **Bolovanja** | Uvoz RFZO Excel izvoza, povezivanje po JMBG na aktivno zaposlenje osobe |
 | **Ocenjivanje** | Šest merila, bodovi 0–4, lični koeficijent, saglasnost u tri nivoa |
 | **Zahtevi** | Zahtev za izdavanje rešenja, sa automatskim brojem; ko podnosi i ko odobrava upisuje se u zahtev; isti zahtev za više zaposlenih odjednom |
 | **Rešenja** | Rešenja o prekovremenom i noćnom radu, radu vikendom i praznikom, plaćenom odsustvu i zameni odsutnog zaposlenog — iz zahteva ili bez njega, pojedinačno i grupno, sa štampom |
@@ -2845,7 +2845,7 @@ Pravila [P]:
 | Zaboravljen ulazak ili izlazak | Par se ne računa, problem se prijavljuje |
 | Izvor prolazaka nedostupan | Radna lista radi, sati prikazani kao „—“ |
 | **Otvoreno bolovanje** | Prikazuje se do **datuma RFZO izvoza** ([P-29](#10-poznati-problemi-i-ograničenja)) |
-| Više zaposlenih sa istim JMBG | Bolovanje se **ne povezuje**, uz napomenu |
+| Više zaposlenja iste osobe (isti JMBG) | Od 01.12.2026. bolovanje se vezuje za **aktivno zaposlenje** (redosled glavnog zaposlenja: aktivno, radni odnos, poslednji prijem — `hr/services/osobe.py: glavno_od`). Ako nijedno nije aktivno — za poslednje, uz napomenu „Nema aktivnog zaposlenja“. Ranije se nije povezivalo; ponovni uvoz istog fajla povezuje ranije nepovezana |
 | Šifra zaposlenog 0 u odmorima | Zapis se čuva **nepovezan** |
 | Rešenje uklonjeno iz izvora | Označava se povučenim, **ne briše se** |
 | Ocena je pogrešna | Ispravka je **nova revizija**, izvorna ostaje |

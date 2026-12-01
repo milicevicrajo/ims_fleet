@@ -16,6 +16,7 @@ from openpyxl.utils.datetime import from_excel
 from openpyxl.utils.exceptions import InvalidFileException
 
 from hr.models import Employee, SickLeave, SickLeaveImport
+from hr.services.osobe import glavno_od
 
 HEADERS = {
     'rfzo_id': ('Ид', 'Id', 'RFZO ID'),
@@ -142,10 +143,12 @@ def parse_rfzo_workbook(content):
 @transaction.atomic
 def import_rfzo_workbook(content, *, filename, source_date, user=None, dry_run=False):
     rows = parse_rfzo_workbook(content)
+    # Jedna osoba (JMBG) može imati više zaposlenja (ponovni prijem, rad van radnog odnosa). Od 01.12.2026.
+    # bolovanje se vezuje za aktivno zaposlenje osobe (redosled glavnog zaposlenja, `hr.services.osobe`).
     identities = defaultdict(list)
-    for employee_id, personal_number in Employee.objects.values_list('pk','personal_number'):
-        normalized = normalize_personal_number(personal_number)
-        if normalized: identities[normalized].append(employee_id)
+    for employee in Employee.objects.only('pk','personal_number','is_active','preduzece','date_of_joining','employee_code'):
+        normalized = normalize_personal_number(employee.personal_number)
+        if normalized: identities[normalized].append(employee)
     # Lock existing identities before updates; all validation precedes writes.
     existing = {}
     identifiers = [r['rfzo_id'] for r in rows]
@@ -160,8 +163,14 @@ def import_rfzo_workbook(content, *, filename, source_date, user=None, dry_run=F
         if current and source_date < current.source_date:
             raise ValidationError('Datoteka je starija od već evidentiranih podataka. Proverite datum RFZO izvoza.')
         employees = identities.get(row['personal_number'], [])
-        row['employee_id'] = employees[0] if len(employees)==1 else None
-        row['matching_note'] = '' if len(employees)==1 else ('Više zaposlenih sa istim JMBG-om' if employees else 'Zaposleni nije pronađen po JMBG-u')
+        employee = glavno_od(employees)
+        row['employee_id'] = employee.pk if employee else None
+        if employee is None:
+            row['matching_note'] = 'Zaposleni nije pronađen po JMBG-u'
+        elif len(employees) > 1 and not employee.is_active:
+            row['matching_note'] = 'Nema aktivnog zaposlenja — povezano sa poslednjim'
+        else:
+            row['matching_note'] = ''
         if row['employee_id'] is None: counts['unlinked_count']+=1
         row['source_date']=source_date
         changed = current is None or any(getattr(current,k)!=v for k,v in row.items())
