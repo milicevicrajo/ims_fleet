@@ -12,7 +12,7 @@ from .resenja_views import (ResenjeListView, ResenjeFormView, ResenjeDetailView,
 from .zahtevi_views import (ZahtevListView, ZahtevFormView, ZahtevDetailView, ZahtevPrintView, ZahtevBulkPrintView,
     ZahtevBulkCreateView, zahtev_podnesi, zahtev_storniraj, zahtev_resenje_create, zahtev_bulk_resenja, zahtev_predlog)
 from .pregled_views import KadroviPregledView
-from . import obracun_views, radne_liste_views
+from . import obracun_views, popuni_views, radne_liste_views
 from .analitika_views import AnalitikaView, RodnaOrganiView, RodnaRavnopravnostView
 from .ugovori_views import UgovorListView, UgovorDataView, UgovorDetailView, ugovor_update, ugovor_dokument, ugovor_sync
 
@@ -68,6 +68,10 @@ urlpatterns = [
     path("radna-lista/", MyWorkTimeSheetView.as_view(), name="work_time_sheet"),
     path("zaposleni/<int:employee_pk>/radna-lista/", MyWorkTimeSheetView.as_view(), name="employee_work_time_sheet"),
     path("radna-lista/<int:pk>/stampa/", WorkTimeSheetPrintView.as_view(), name="work_time_sheet_print"),
+    # Popuni za drugog radnu listu (od 02.12.2026.): spisak zaposlenih iz obuhvata dodele i njihova radna lista.
+    path("popuni-za-drugog/", popuni_views.PopuniZaDrugogView.as_view(), name="popuni_za_drugog"),
+    path("popuni-za-drugog/<int:employee_pk>/", popuni_views.PopuniZaDrugogListaView.as_view(),
+         name="popuni_za_drugog_lista"),
     # CSV za učitavanje obračuna zarada (od 09.10.2026.): jedan radnik ili svi radnici za mesec.
     path("radna-lista/<int:pk>/obracun-csv/", obracun_views.work_time_sheet_csv, name="work_time_sheet_csv"),
     path("radne-liste/obracun-csv/", obracun_views.work_time_sheets_csv, name="work_time_sheets_csv"),

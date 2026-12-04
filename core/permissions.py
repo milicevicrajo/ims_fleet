@@ -192,6 +192,28 @@ def sync_radne_liste_role():
     return role
 
 
+# Popunjavanje radnih lista (od 02.12.2026.): Kadrovi → Popuni za drugog radnu listu. Spisak zaposlenih iz obuhvata
+# dodele (centar, jedinica ili cela firma) i njihova radna lista — popunjavanje, predaja, štampa i prilozi; bez
+# odobravanja, vraćanja i CSV-a. Obuhvat je samo iz dodela ove uloge (`hr.access.zaposleni_za_popunjavanje`).
+POPUNJAVANJE_RADNIH_LISTA_CODES = ("hr:popuni_za_drugog", "hr:popuni_za_drugog_lista")
+
+
+def sync_popunjavanje_radnih_lista_role():
+    """Uloga Popunjavanje radnih lista; dozvole se samo dopunjuju."""
+    role, _ = Role.objects.get_or_create(
+        slug="popunjavanje-radnih-lista",
+        defaults={"name": "Popunjavanje radnih lista", "is_active": True,
+                  "description": "Popunjavanje, predaja i štampa radnih lista drugih zaposlenih, za obuhvat iz dodele uloge."},
+    )
+    if not role.is_active:
+        role.is_active = True
+        role.save(update_fields=["is_active"])
+    for code in POPUNJAVANJE_RADNIH_LISTA_CODES:
+        permission, _ = PermissionCode.objects.get_or_create(code=code)
+        RolePermission.objects.get_or_create(role=role, permission=permission)
+    return role
+
+
 # Bolovanja (od 02.11.2026.): pregled bolovanja; od 01.12.2026. i uvoz iz RFZO. Obuhvat pregleda daje dodela uloge.
 BOLOVANJA_CODES = ("hr:sick_leave_list", "hr:sick_leave_import")
 
@@ -529,6 +551,7 @@ def sync_permission_codes():
     rukovodilac_role = sync_rukovodilac_role()
     radne_liste_role = sync_radne_liste_role()
     sync_bolovanja_role()
+    sync_popunjavanje_radnih_lista_role()
 
     sekretarijat_group_users_synced = 0
     sekretarijat_group = Group.objects.filter(name__iexact="Sekretarijat").first()

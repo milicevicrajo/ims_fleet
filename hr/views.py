@@ -22,7 +22,7 @@ from django.views.generic import (
 )
 
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
-from hr.access import visible_employees
+from hr.access import visible_employees, zaposleni_za_popunjavanje
 
 from .forms import (
     EmployeeCVItemForm,
@@ -982,6 +982,9 @@ class WorkTimeSheetPrintView(LoginRequiredMixin, TemplateView):
             .prefetch_related("lines__organizational_unit", "lines__work_category"),
             pk=self.kwargs["pk"],
         )
+        if (sheet.employee_id != self.request.user.employee_id
+                and zaposleni_za_popunjavanje(self.request.user).filter(pk=sheet.employee_id).exists()):
+            return sheet  # Popuni za drugog radnu listu: štampa, prilozi i prolazi kao na samoj listi.
         can_print_other = self.request.user.is_superuser or user_has_role_permission(self.request.user, "employee_list")
         if sheet.employee_id != self.request.user.employee_id and not can_print_other:
             raise PermissionDenied("Mozes stampati samo svoju radnu listu.")

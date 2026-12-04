@@ -26,13 +26,37 @@ DOZVOLE_ZAHTEVA_ZA_SEBE = frozenset("hr:" + kod for kod in (
     "zahtev_podnesi"))
 
 
+# Popuni za drugog radnu listu (od 02.12.2026.): obuhvat daju samo dodele uloge sa ovom dozvolom (centar, jedinica ili
+# cela firma). Ne šire obuhvat Kadrova — inače bi, npr. rukovodilac koji ocenjuje ceo centar, uz dodelu za jednu
+# jedinicu dobio da popunjava za ceo centar, i obrnuto.
+DOZVOLA_POPUNJAVANJA = "hr:popuni_za_drugog_lista"
+DOZVOLE_POPUNJAVANJA = frozenset({"hr:popuni_za_drugog", DOZVOLA_POPUNJAVANJA})
+
+
 def dozvole_kadrova():
     from django.db.models import Q
 
     from core.models import PermissionCode
 
     return frozenset(PermissionCode.objects.filter(Q(code__startswith="hr:") | Q(code__startswith="employee_"))
-                     .exclude(code__in=DOZVOLE_ZAHTEVA_ZA_SEBE).values_list("code", flat=True))
+                     .exclude(code__in=DOZVOLE_ZAHTEVA_ZA_SEBE | DOZVOLE_POPUNJAVANJA).values_list("code", flat=True))
+
+
+def zaposleni_za_popunjavanje(user):
+    """Zaposleni kojima korisnik sme da popuni radnu listu: čvor registra zaposlenog je u obuhvatu dodela uloga koje
+    imaju dozvolu popunjavanja. Uvek po registru (nova uloga postoji samo kroz dodele); superuser — svi."""
+    from organizacija.services.prava import obuhvat_zahteva
+    from organizacija.services.zaposleni import cvorovi_obuhvata
+
+    qs = Employee.objects.all()
+    if not getattr(user, "is_authenticated", False):
+        return qs.none()
+    if user.is_superuser:
+        return qs
+    if not user_has_role_permission(user, DOZVOLA_POPUNJAVANJA):
+        return qs.none()
+    ids = cvorovi_obuhvata(obuhvat_zahteva(user, DOZVOLA_POPUNJAVANJA))
+    return qs if ids is None else qs.filter(org_node_id__in=ids)
 
 
 def obuhvat(user):

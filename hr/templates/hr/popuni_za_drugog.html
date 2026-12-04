@@ -1,0 +1,68 @@
+{% extends 'hr/list_base.html' %}
+{% comment %}Kadrovi → Popuni za drugog radnu listu (od 02.12.2026.): hr/popuni_views.py. Izgled kao Pregled radnih lista.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block hr_content %}
+<style>
+  .hr-list-page .pzd-filter-grid { display:grid; grid-template-columns:170px 110px minmax(220px, 320px) auto; justify-content:start; gap:12px; align-items:end; }
+  .hr-list-page .pzd-filter-grid .btn { min-height:38px; }
+  .hr-list-page .fleet-list-hero h1 i { margin-right:.5rem; }
+  @media (max-width: 991.98px) { .hr-list-page .pzd-filter-grid { grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); } }
+  #PopuniZaDrugogTable thead th { white-space:nowrap; text-align:left; }
+  #PopuniZaDrugogTable td.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #PopuniZaDrugogTable .greska { color:#b42318; font-weight:700; }
+  .rl-badge { display:inline-block; border-radius:999px; padding:2px 9px; font-size:.78rem; font-weight:600; border:1px solid; white-space:nowrap; }
+  .rl-badge.nema { background:#f1f5f9; color:#475569; border-color:#cbd5e1; } .rl-badge.draft { background:#fff4db; color:#7a4d00; border-color:#f1d28d; }
+  .rl-badge.submitted { background:#e8f0fb; color:#174f83; border-color:#c9d9ec; } .rl-badge.approved { background:#e7f7ef; color:#147044; border-color:#b7e3cb; }
+</style>
+
+<div class="fleet-list-hero d-flex justify-content-between align-items-center gap-3">
+  <div><div class="hr-kicker">Kadrovi · Radne liste</div>
+    <h1><i class="mdi mdi-account-edit-outline"></i>{{ title }}</h1>
+    <p>Zaposleni kojima možete da popunite radnu listu. Prikaz: <strong>{{ mesec_naziv }} {{ godina }}</strong>.
+      Lista se popunjava, predaje i štampa isto kao sopstvena; odobrava je služba za radne liste.</p></div>
+</div>
+
+{% if messages %}{% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} py-2">{{ m }}</div>{% endfor %}{% endif %}
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <form id="hr-popuni-filter" method="get" class="fleet-list-filter mb-0"><div class="pzd-filter-grid">
+    <div><label class="form-label" for="pzd-month">Mesec</label>
+      <select id="pzd-month" name="month" class="form-control" data-auto-filter>{% for broj, naziv in meseci %}<option value="{{ broj }}" {% if broj == mesec %}selected{% endif %}>{{ naziv }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="pzd-year">Godina</label>
+      <select id="pzd-year" name="year" class="form-control" data-auto-filter>{% for g in godine %}<option value="{{ g }}" {% if g == godina %}selected{% endif %}>{{ g }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="pzd-q">Zaposleni</label>
+      <input id="pzd-q" name="q" type="search" class="form-control" value="{{ q }}" placeholder="Ime, prezime ili šifra"></div>
+    <a href="{% url 'hr:popuni_za_drugog' %}" class="btn btn-outline-secondary"><i class="mdi mdi-filter-remove"></i> Poništi</a>
+  </div></form>
+</div></div>
+
+<div class="card shadow-sm">
+  <div class="card-header hr-card-head">
+    <h5><i class="mdi mdi-clipboard-list-outline"></i>Zaposleni · {{ mesec_naziv }} {{ godina }} <span class="hr-count">{{ redovi|length }}</span></h5>
+  </div>
+  <div class="card-body">
+  {% if redovi %}<div class="table-responsive">
+  <table id="PopuniZaDrugogTable" class="display compact table table-hover table-bordered align-middle w-100">
+    <thead><tr><th>Šifra</th><th>Zaposleni</th><th>OJ</th><th>Status</th><th title="Sati rada i odsustva koji čine fond">Sati</th><th>Fond</th><th>Akcija</th></tr></thead>
+    <tbody>
+    {% for r in redovi %}{% with l=r.lista z=r.zaposleni %}<tr>
+      <td data-order="{{ z.employee_code }}">{{ z.employee_code }}</td>
+      <td class="fw-semibold" data-sort="{{ z.display_last_name }} {{ z.display_first_name }}">{{ z.display_last_name }} {{ z.display_first_name }}</td>
+      <td><span class="fleet-status info">{{ z.org_unit_code|default:z.department_code }}</span></td>
+      <td data-order="{{ r.status }}"><span class="rl-badge {{ r.status }}">{{ r.status_naziv }}</span></td>
+      <td class="num {% if l and r.sati != r.fond %}greska{% endif %}" data-order="{{ r.sati|default:0 }}">{% if l %}{{ r.sati }}{% else %}—{% endif %}</td>
+      <td class="num">{{ r.fond }}</td>
+      <td><a class="btn btn-sm {% if r.status == 'approved' or r.status == 'submitted' %}btn-outline-primary{% else %}btn-primary{% endif %}"
+             href="{% url 'hr:popuni_za_drugog_lista' z.pk %}?month={{ mesec }}&amp;year={{ godina }}">
+        {% if r.status == 'approved' or r.status == 'submitted' %}<i class="mdi mdi-eye"></i> Otvori{% else %}<i class="mdi mdi-pencil"></i> Popuni{% endif %}</a></td>
+    </tr>{% endwith %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="text-muted mb-0">Nema zaposlenih za popunjavanje{% if q %} za pretragu „{{ q }}”{% endif %}. Obuhvat daje dodela uloge
+    <strong>Popunjavanje radnih lista</strong> (Organizacija → Dodele uloga).</p>{% endif %}
+  </div>
+</div>
+{% if redovi %}{% include 'mobilni/mobile/_datatable.html' with table_id='PopuniZaDrugogTable' order="[[1, 'asc']]" fit=True %}{% endif %}
+{% include 'mobilni/mobile/_auto_filter_script.html' with form_id='hr-popuni-filter' %}
+{% endblock %}

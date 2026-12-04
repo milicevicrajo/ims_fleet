@@ -26,6 +26,9 @@
         {% if hr_permissions.radne_liste %}
         <li class="sidebar-item"><a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'hr:radne_liste' %}"><i class="mdi mdi-clipboard-text-clock-outline"></i><span class="hide-menu">Pregled radnih lista</span></a></li>
         {% endif %}
+        {% if hr_permissions.popuni_za_drugog %}
+        <li class="sidebar-item"><a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'hr:popuni_za_drugog' %}"><i class="mdi mdi-account-edit-outline"></i><span class="hide-menu">Popuni za drugog radnu listu</span></a></li>
+        {% endif %}
         {% if hr_permissions.annual_leave_list %}
         <li class="sidebar-item"><a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'hr:annual_leave_list' %}"><i class="mdi mdi-calendar-check"></i><span class="hide-menu">Godišnji odmori</span></a></li>
         {% endif %}

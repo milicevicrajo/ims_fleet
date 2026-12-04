@@ -82,6 +82,7 @@ Vodi **zaposlene i njihovo radno vreme**:
 | **CSV za obračun zarada** — svi radnici za mesec | `/hr/radne-liste/obracun-csv/?year=&month=&br_obr=` | `hr:work_time_sheets_csv`; sve radne liste meseca za radnike iz obuhvata |
 | **Pregled radnih lista** (od 09.10.2026.) | `/hr/radne-liste/` | `hr:radne_liste` — uloga **Radne liste** (`radne-liste`), Kadrovi, Uprava. Podrazumevano **prethodni mesec**, status **Predato** i **obračun broj 3**; filteri: mesec, godina, **centar** (čvor registra zaposlenog — centar i njegove jedinice), status (i „Svi statusi”), broj obračuna; **CSV za sve radnike** i, uz izabran centar ili status, **CSV za filtrirane** (`…/obracun-csv/?…&centar=&status=`); svi radnici iz obuhvata (aktivni i oni sa listom), status (nema liste, popunjava se, predato, odobreno — pločice su filteri), sati fonda prema fondu meseca, prekovremeni/noćni, topli obrok, **kontrola** (ista pravila kao predaja i upozorenja CSV-a); akcije: Otvori, CSV (radnik), **Odobri** (samo predata lista bez grešaka; beleži ko i kada), Vrati u pripremu; **CSV za sve** |
 | Odobri / Vrati u pripremu | `POST /hr/radna-lista/<id>/odobri/`, `…/vrati/` | `hr:work_time_sheet_odobri`, `hr:work_time_sheet_vrati`; i na samoj radnoj listi |
+| **Popuni za drugog radnu listu** (od 02.12.2026.) | `/hr/popuni-za-drugog/`, lista: `/hr/popuni-za-drugog/<id zaposlenog>/` | `hr:popuni_za_drugog`, `hr:popuni_za_drugog_lista` — uloga **Popunjavanje radnih lista**. Spisak aktivnih zaposlenih iz obuhvata dodele (bez sebe), status liste za izabrani mesec (podrazumevano tekući), sati prema fondu; „Popuni”/„Otvori” vodi na radnu listu |
 
 **Uloga Radne liste** (`radne-liste`, `sync_permission_codes` → `RADNE_LISTE_CODES` u `core/permissions.py`): pregled
 radnih lista, tuđa radna lista, štampa i prilozi, odobravanje, vraćanje u pripremu i oba CSV-a. Obuhvat daje dodela
@@ -90,6 +91,17 @@ uloge (09.10.2026.: Snežana Simić — cela firma).
 **Uloga Bolovanja** (`bolovanja`, `sync_permission_codes` → `BOLOVANJA_CODES` u `core/permissions.py`, od 02.11.2026.):
 pregled bolovanja (`hr:sick_leave_list`) i, od 01.12.2026., uvoz iz RFZO (`hr:sick_leave_import`). Obuhvat pregleda
 daje dodela uloge (02.11.2026.: Snežana Simić — cela firma); uvoz upisuje bolovanja iz celog fajla, bez obzira na obuhvat.
+
+**Uloga Popunjavanje radnih lista** (`popunjavanje-radnih-lista`, `sync_permission_codes` →
+`POPUNJAVANJE_RADNIH_LISTA_CODES` u `core/permissions.py`, od 02.12.2026.): jedno lice popunjava radne liste drugih
+zaposlenih (Kadrovi → **Popuni za drugog radnu listu**). Kome sme da popuni određuje **dodela te uloge** na centar,
+jedinicu ili celu firmu (Organizacija → Dodele uloga): zaposleni čiji je čvor registra (`Employee.org_node`) u tom
+obuhvatu; dodela na šifru posla ne daje ljude. Radna lista je isti ekran i ista pravila kao sopstvena — čuvanje,
+predaja, štampa liste i evidencije prolaza, prilozi i komentari na prolaze; ko je menjao vidi se u `updated_by`.
+Odobravanje, vraćanje u pripremu, CSV i detalj zaposlenog **ne** dobija. Obuhvat ove uloge je **odvojen** od obuhvata
+Kadrova (`hr.access.zaposleni_za_popunjavanje`; `DOZVOLE_POPUNJAVANJA` su izuzete iz `dozvole_kadrova()`): dodela za
+popunjavanje ne proširuje spisak zaposlenih, ocenjivanje i ostalo, niti druge kadrovske dodele proširuju popunjavanje.
+Uloge Kadrovi i Uprava dobijaju ove dozvole automatski (sve rute Kadrova), pa im spisak daje njihova dodela.
 
 **CSV za obračun zarada** (`hr/services/obracun_csv.py`): knjigovodstvo ga učitava u bazu zarada (`bazaldims`);
 aplikacija tamo ništa ne upisuje. Kolone `sif_pred;god;mesec;br_obr;rasif;elsif;sati;sif_pos;oj` (UTF-8 sa BOM, `;`,
@@ -373,6 +385,7 @@ Testovi: `hr/tests.py`, `test_annual_leave.py`, `test_evaluations.py`,
 | Dozvola | Šta omogućava |
 |---|---|
 | `hr:work_time_sheet` | Svoja radna lista (i komentar na prolaze) |
+| `hr:popuni_za_drugog`, `hr:popuni_za_drugog_lista` | **Popuni za drugog radnu listu** (od 02.12.2026.): spisak i unos, predaja i štampa radne liste zaposlenih iz obuhvata dodele uloge Popunjavanje radnih lista |
 | `hr:analitika` | Analitika zaposlenih, PDF i Excel (od 05.10.2026.). Dobijaju je uloge **Kadrovi** (po obuhvatu) i **Pravna služba** (od 06.10.2026., link u meniju Pravne službe) |
 | `hr:rodna_ravnopravnost` | **Statistika rodne ravnopravnosti** (od 07.10.2026.): dugme na Analitici → `/hr/analitika/rodna-ravnopravnost/`, tačke 1–4 i 6 „Obrasca 1” (evidencija o ostvarivanju rodne ravnopravnosti) za izabranu godinu, Excel i PDF. Cela firma (oba preduzeća, osoba jednom po JMBG-u), iz kadrovske baze `radnik` (pol, rođenje, dolazak/odlazak — 01.01.1900. i 3000. znače prazno, `sif_spr` stručna sprema, `sif_ruk` rukovodeće mesto = položaj, `sif_odl` razlog odlaska). Stanje na 31.12. (tekuća godina — danas); sprema i položaj su današnji podaci. Ostale tačke se popunjavaju ručno; tačka 5 (plate po polu) se od 06.11.2026. ne navodi ni na spisku za ručni unos — poverljiv podatak. Od 06.11.2026. **tačka 14** (organi upravljanja i nadzora, komisije i druga tela) računa se iz članova koje unosi lice zaduženo za rodnu ravnopravnost na ekranu **Organi upravljanja** (`hr:rodna_organi`, `/hr/analitika/rodna-ravnopravnost/organi/`, model `hr.ClanOrgana`: ime, organ, pol, nivo kvalifikacija, godina rođenja, član od–do): član na dan izveštaja, osoba jednom i kad je u više organa, starost = godina izveštaja − godina rođenja; zamena je kraj članstva jednog i početak drugog. Od 06.11.2026. **6a** računa i ponovni prijem u istom preduzeću posle odlaska (penzioner na novom ugovoru); prelazak iz drugog preduzeća (van radnog odnosa → radni odnos) i dalje nije prijem. Za 2025: 26 prijema (predat obrazac: 29), 17 prestanaka (kao u obrascu). Za tačke 9 (kandidati na konkursima) i 13 (stručno usavršavanje) nema izvora ni u aplikaciji ni u kadrovskoj bazi starog programa. Provera za 2024: 312 lica prema 311 u predatom obrascu, 29 prestanaka kao u obrascu. Dobijaju je Kadrovi i Pravna služba, i unos članova organa (`hr/services/rodna_ravnopravnost.py`) |
 | **`hr:analitika_view_all`** | Analitika za **celu firmu**, bez obzira na obuhvat — Pravna služba (`core/permissions.py: PRAVNA_KADROVI_CODES`) i Uprava |

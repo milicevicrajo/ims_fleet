@@ -18,6 +18,7 @@
     <input type="hidden" name="nazad" value="{{ request.get_full_path }}"><button class="btn btn-success btn-sm"><i class="mdi mdi-check-decagram" aria-hidden="true"></i> Odobri</button></form>{% endif %}
   {% if can_vrati and sheet.status != "draft" %}<form method="post" action="{% url 'hr:work_time_sheet_vrati' sheet.pk %}" class="d-inline" onsubmit="return confirm('Vratiti radnu listu u pripremu?');">{% csrf_token %}
     <input type="hidden" name="nazad" value="{{ request.get_full_path }}"><button class="btn btn-outline-warning btn-sm"><i class="mdi mdi-undo" aria-hidden="true"></i> Vrati u pripremu</button></form>{% endif %}
+  {% if spisak_popunjavanja_url %}<a class="btn btn-outline-secondary btn-sm" href="{{ spisak_popunjavanja_url }}"><i class="mdi mdi-arrow-left" aria-hidden="true"></i> Spisak za popunjavanje</a>{% endif %}
   {% if is_other_employee_sheet and can_employee_detail %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'employee_detail' employee.pk %}"><i class="mdi mdi-account-outline" aria-hidden="true"></i> Detalj zaposlenog</a>{% endif %}
   <form method="get" class="period-picker">
     <span class="period-label"><i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i> Period</span>

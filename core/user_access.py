@@ -28,6 +28,8 @@ def permission_label(permission):
         'employee_sync':'Zaposleni — sinhronizacija',
         'hr:kadrovi_manage':'Kadrovi — upravljanje podacima dodeljenih centara i OJ',
         'hr:employee_work_time_sheet':'Radne liste drugih zaposlenih u obuhvatu',
+        'hr:popuni_za_drugog':'Popuni za drugog radnu listu — spisak zaposlenih',
+        'hr:popuni_za_drugog_lista':'Popuni za drugog radnu listu — unos, predaja i štampa',
         'hr:work_time_sheet':'Sopstvena radna lista', 'hr:work_time_sheet_print':'Radna lista — štampa',
         'hr:evaluation_detail':'Ocenjivanje — detalji', 'hr:evaluation_print':'Ocenjivanje — štampa',
         'hr:evaluation_catalog_create':'Ocenjivanje — unos u šifarnik',
