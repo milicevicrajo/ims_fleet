@@ -609,6 +609,15 @@ def sync_permission_codes():
             for role_id in role_ids:
                 RolePermission.objects.get_or_create(role_id=role_id, permission=target)
     pravna_resenja_result = sync_pravna_resenja_permissions()
+    # Dokumentaciju SM čitaju svi (07.12.2026.): kodovi čitanja idu SVAKOJ aktivnoj ulozi, ne samo Zaposlenima —
+    # i Sekretarijat, Pravna, Nabavka… bez uloge Zaposleni. Na kraju, posle usklađivanja koja uloge svode na tačan skup.
+    from dokumentacija_sm.dozvole import CITANJE as dokumentacija_sm_citanje_svi
+    dsm_citanje = list(PermissionCode.objects.filter(code__in=dokumentacija_sm_citanje_svi))
+    # Izuzete su uloge koje su namerno tačan skup kodova svog modula (Rukovodilac, Knjiženje — čuvaju ih testovi);
+    # njihovi korisnici imaju i ulogu Zaposleni.
+    for aktivna_uloga in Role.objects.filter(is_active=True).exclude(slug__in=("rukovodilac", "knjizenje")):
+        for perm in dsm_citanje:
+            RolePermission.objects.get_or_create(role=aktivna_uloga, permission=perm)
     return {
         "synced": len(codes),
         "created": created,

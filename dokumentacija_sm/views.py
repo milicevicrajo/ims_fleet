@@ -4,13 +4,16 @@ Zaposleni: spisak važećih dokumenata, detalj sa PDF-om, „Šta je novo”, pr
 Urednik (Služba za SM IMS): dokument, nacrt izdanja, objava, povlačenje, brisanje nacrta, izvoz IZ 004 i IZ 006.
 Pravila su u `services`; ovde se samo prikazuje.
 """
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseNotFound
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
@@ -21,6 +24,8 @@ from dokumentacija_sm import services
 from dokumentacija_sm.dozvole import je_urednik
 from dokumentacija_sm.forms import DokumentForm, FilterForm, IzdanjeForm, ObjavaForm, PovlacenjeForm
 from dokumentacija_sm.models import Dokument, Izdanje
+
+logger = logging.getLogger(__name__)
 
 
 def _kontekst(request, **ctx):
@@ -89,23 +94,36 @@ class DokumentView(DokumentacijaMixin, TemplateView):
 @login_required
 @role_permission_required()
 def fajl(request, pk, vrsta_fajla):
-    """PDF se otvara u stranici; izvorni fajl (Word/Excel) se preuzima. Bez dozvole za fajl — 404."""
+    """PDF se otvara u stranici; izvorni fajl (Word/Excel) se preuzima. Bez dozvole za fajl — 404.
+
+    404 se vraća kao odgovor, ne kao izuzetak: tako dobija `X-Frame-Options: SAMEORIGIN`, pa okvir sa PDF-om
+    prikaže poruku umesto „refused to connect / ERR_BLOCKED_BY_RESPONSE” (Django greškama daje DENY).
+    """
     if vrsta_fajla not in ("pdf", "izvorni"):
-        raise Http404
-    izdanje = get_object_or_404(Izdanje.objects.select_related("dokument"), pk=pk)
-    if not services.moze_fajl(izdanje, vrsta_fajla, urednik=je_urednik(request.user)):
-        raise Http404("Fajl nije dostupan.")
+        return _fajl_nije_dostupan("Nepoznata vrsta fajla.")
+    izdanje = Izdanje.objects.select_related("dokument").filter(pk=pk).first()
+    if izdanje is None or not services.moze_fajl(izdanje, vrsta_fajla, urednik=je_urednik(request.user)):
+        return _fajl_nije_dostupan("Fajl nije dostupan.")
     polje, naziv = ((izdanje.pdf, izdanje.pdf_naziv) if vrsta_fajla == "pdf"
                     else (izdanje.izvorni_fajl, izdanje.izvorni_naziv))
     if not polje:
-        raise Http404("Izdanje nema ovaj fajl.")
+        return _fajl_nije_dostupan("Izdanje nema ovaj fajl.")
     try:
         otvoren = polje.open("rb")
     except FileNotFoundError:
-        raise Http404("Fajl nije pronađen u skladištu.")
+        logger.error("Dokumentacija SM: fajl %s izdanja %s nije u skladištu %s", polje.name, izdanje.pk,
+                     polje.storage.location)
+        return _fajl_nije_dostupan("Fajl nije pronađen u skladištu na serveru. Javite Službi za SM IMS ili "
+                                   "administratoru aplikacije.")
     preuzmi = vrsta_fajla == "izvorni" or request.GET.get("preuzmi") == "1"
     return FileResponse(otvoren, filename=naziv or polje.name.rsplit("/", 1)[-1], as_attachment=preuzmi,
                         content_type="application/pdf" if vrsta_fajla == "pdf" else None)
+
+
+def _fajl_nije_dostupan(poruka):
+    return HttpResponseNotFound(
+        '<div style="font:15px Arial,sans-serif;color:#6b4a00;background:#fff8e6;border:1px solid #f1d28d;'
+        f'border-radius:6px;padding:14px 16px;margin:16px">{escape(poruka)}</div>')
 
 
 def _forma(request, naslov, forma, *, dokument=None, dugme="Sačuvaj", opis="", multipart=False):

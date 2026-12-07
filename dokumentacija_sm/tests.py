@@ -156,6 +156,17 @@ class PristupTests(KorisniciMixin, TestCase):
         services.objavi(nacrt, datum_odobrenja=DAN, odobrio="", korisnik=self.urednik)
         self.assertEqual(self.fajl(self.ip15_i8).status_code, 404)  # sada povučeno
 
+    def test_fajl_koji_nedostaje_u_skladistu_daje_poruku_u_okviru(self):
+        # Na serveru bez prekopiranog skladišta: 404 sa porukom koju okvir sme da prikaže (ne ERR_BLOCKED_BY_RESPONSE).
+        self.ip15_i8.pdf.storage.delete(self.ip15_i8.pdf.name)
+        self.client.force_login(self.zaposleni)
+        with self.assertLogs("dokumentacija_sm.views", level="ERROR"):
+            r = self.fajl(self.ip15_i8)
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r["X-Frame-Options"], "SAMEORIGIN")
+        self.assertContains(r, "nije pronađen u skladištu", status_code=404)
+        self.assertEqual(self.fajl(self.ip15_i8, "nesto")["X-Frame-Options"], "SAMEORIGIN")
+
     def test_zaposleni_preuzima_obrazac(self):
         self.client.force_login(self.zaposleni)
         r = self.fajl(self.iz050_i4, "izvorni")
@@ -313,6 +324,22 @@ class DozvoleTests(TestCase):
         self.assertNotIn(dozvole.SVE, kod_zaposlenog)
         self.assertEqual(set(urednik.permissions.values_list("code", flat=True)), set(dozvole.kodovi_modula()))
         self.assertTrue(Role.objects.get(slug="uprava").permissions.filter(code=dozvole.SVE).exists())
+
+    def test_citanje_ima_svaka_aktivna_uloga_a_menja_samo_urednik(self):
+        from core.permissions import sync_permission_codes
+
+        sekretarijat = Role.objects.create(name="Samo sekretarijat", slug="samo-sekretarijat")
+        neaktivna = Role.objects.create(name="Ugašena", slug="ugasena", is_active=False)
+        sync_permission_codes()
+        kodovi = set(sekretarijat.permissions.values_list("code", flat=True))
+        self.assertTrue(set(dozvole.CITANJE) <= kodovi)
+        self.assertFalse({"dokumentacija_sm:izdanje_objavi", "dokumentacija_sm:dokument_novi", dozvole.SVE} & kodovi)
+        self.assertFalse(neaktivna.permissions.filter(code__startswith="dokumentacija_sm:").exists())
+        korisnik = get_user_model().objects.create_user("sekretarica", password="x")
+        korisnik.roles.add(sekretarijat)
+        self.client.force_login(korisnik)
+        self.assertEqual(self.client.get(reverse("dokumentacija_sm:spisak")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("dokumentacija_sm:dokument_novi")).status_code, 403)
 
 
 class UvozTests(SkladisteMixin, TestCase):

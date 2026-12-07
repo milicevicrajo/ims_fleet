@@ -170,7 +170,7 @@ uvek dodaj `--settings=ims_erp.settings.testing`.
 
 | Stavka | Vrednost |
 |---|---|
-| Direktorijum aplikacije | `C:\DjangoApps\ims_erp` |
+| Direktorijum aplikacije | `C:\DjangoApps\ims_fleet` (potvrđeno 07.12.2026.; `nssm.bat` i `configure_celery_beat_logging.bat` još navode `ims_erp` — proveriti odakle rade Celery servisi) |
 | Virtuelno okruženje | `C:\DjangoApps\venv` |
 | Dnevnici | `C:\DjangoApps\logs` |
 | Redis | `C:\Redis\redis-server.exe` |

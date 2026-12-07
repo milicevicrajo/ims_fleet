@@ -7150,7 +7150,7 @@ nova izdanja od 04.12.2026. i **nije** za početni unos u IMS ERP.
 
 1. `manage.py migrate` (aplikacija `dokumentacija_sm`, migracija `0001`).
 2. `manage.py sync_permission_codes` — kodovi ulozi Zaposleni i uloga urednika (ili noćni zadatak u 01:00).
-3. Na serveru: fascikla `C:\DjangoApps\ims_erp\dokumentacija_sm_skladiste` (ili `DOKUMENTACIJA_SM_STORAGE_ROOT` u
+3. Na serveru: fascikla `C:\DjangoApps\ims_fleet\dokumentacija_sm_skladiste` (pored `manage.py`; unutra `dokumenti\<id>\…`) (ili `DOKUMENTACIJA_SM_STORAGE_ROOT` u
    `.env`) — u rezervnoj kopiji zajedno sa bazom; isporuka koda je ne briše.
 4. Uvoz sa `--dry-run`, pa stvarni uvoz. **Urađeno 07.12.2026.** sa razvojnog računara u bazu IMS_ERP (208 dokumenata,
    375 izdanja, `--korisnik rajo`). Fajlovi (339, oko 50 MB) su u fascikli `dokumentacija_sm_skladiste` tog projekta, a
@@ -20626,7 +20626,7 @@ Get-OdbcDriver -Name "ODBC Driver 17 for SQL Server"
 
 | Stavka | Putanja |
 |---|---|
-| Aplikacija | `C:\DjangoApps\ims_erp` |
+| Aplikacija | `C:\DjangoApps\ims_fleet` (potvrđeno 07.12.2026.; `nssm.bat` i `configure_celery_beat_logging.bat` još navode `ims_erp`) |
 | Virtuelno okruženje | `C:\DjangoApps\venv` |
 | Dnevnici | `C:\DjangoApps\logs` |
 | Redis | `C:\Redis\redis-server.exe` |

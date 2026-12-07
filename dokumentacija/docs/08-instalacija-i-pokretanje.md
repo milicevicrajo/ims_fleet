@@ -117,7 +117,7 @@ Get-OdbcDriver -Name "ODBC Driver 17 for SQL Server"
 
 | Stavka | Putanja |
 |---|---|
-| Aplikacija | `C:\DjangoApps\ims_erp` |
+| Aplikacija | `C:\DjangoApps\ims_fleet` (potvrđeno 07.12.2026.; `nssm.bat` i `configure_celery_beat_logging.bat` još navode `ims_erp`) |
 | Virtuelno okruženje | `C:\DjangoApps\venv` |
 | Dnevnici | `C:\DjangoApps\logs` |
 | Redis | `C:\Redis\redis-server.exe` |
