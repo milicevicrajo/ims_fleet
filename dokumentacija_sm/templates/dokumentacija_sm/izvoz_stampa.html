@@ -1,0 +1,33 @@
+{% load static %}<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<title>{{ naslov }}</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm 12mm; }
+  body { font-family: Arial, sans-serif; font-size: 9.5pt; color: #1f2933; margin: 0; }
+  .zaglavlje { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #14395b;
+    padding-bottom: 6px; margin-bottom: 10px; }
+  .zaglavlje h1 { font-size: 14pt; color: #14395b; margin: 0; }
+  .zaglavlje small { color: #64748b; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #14395b; color: #fff; text-align: left; padding: 4px 6px; font-size: 8.5pt; }
+  td { border-bottom: 1px solid #d7dce5; padding: 3px 6px; vertical-align: top; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .alati { margin: 10px 0; }
+  @media print { .alati { display: none; } }
+</style>
+</head>
+<body>
+<div class="alati"><button onclick="window.print()">Štampaj ili sačuvaj kao PDF</button></div>
+<div class="zaglavlje">
+  <div><h1>{{ naslov }}</h1><small>Institut za ispitivanje materijala a.d. · {{ podnaslov }}</small></div>
+  <small>Štampano {{ vreme|date:"d.m.Y. H:i" }} · {{ redovi|length }} redova</small>
+</div>
+<table>
+  <thead><tr>{% for z in zaglavlje %}<th>{{ z }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for red in redovi %}<tr>{% for v in red %}<td>{{ v|default:"" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+</body>
+</html>

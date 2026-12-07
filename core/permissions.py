@@ -138,6 +138,8 @@ def collect_permission_codes():
     codes.update(collect_organizacija_permission_codes())
     codes.update(collect_arhiva_permission_codes())
     codes.update(collect_knjizenje_permission_codes())
+    from dokumentacija_sm.dozvole import kodovi_modula as dokumentacija_sm_codes
+    codes.update(dokumentacija_sm_codes())
     codes.update(collect_url_pattern_names(finansije_urls.urlpatterns, prefix="finansije"))
     codes.add("finansije:view_all")
     codes.update(FINANSIJE_IZVESTAJI_CODES)
@@ -365,6 +367,18 @@ def sync_permission_codes():
     for perm in PermissionCode.objects.filter(code__in=knjizenje_codes):
         RolePermission.objects.get_or_create(role=knjizenje_role, permission=perm)
 
+    # Dokumentacija SM (plan 3.13a): urednik (Služba za SM IMS) dobija sve kodove modula; čitanje ima uloga Zaposleni.
+    from dokumentacija_sm import dozvole as dokumentacija_sm_dozvole
+    dsm_codes = dokumentacija_sm_dozvole.kodovi_modula()
+    dsm_role, _ = Role.objects.get_or_create(
+        slug=dokumentacija_sm_dozvole.UREDNIK_SLUG,
+        defaults={"name": dokumentacija_sm_dozvole.UREDNIK_NAZIV,
+                  "description": "Dokumentacija SM: dokumenti, izdanja, objava, povlačenje i izvoz IZ 004 i IZ 006."},
+    )
+    RolePermission.objects.filter(role=dsm_role).exclude(permission__code__in=dsm_codes).delete()
+    for perm in PermissionCode.objects.filter(code__in=dsm_codes):
+        RolePermission.objects.get_or_create(role=dsm_role, permission=perm)
+
     isplate_codes = collect_isplate_permission_codes()
     blagajna_role, _ = Role.objects.get_or_create(
         name="Blagajna",
@@ -530,6 +544,9 @@ def sync_permission_codes():
     # Zahtev za sebe u Kadrovima; obuhvat ostaje sopstveni (hr.access.DOZVOLE_ZAHTEVA_ZA_SEBE).
     from hr.access import DOZVOLE_ZAHTEVA_ZA_SEBE
     zaposleni_codes += sorted(DOZVOLE_ZAHTEVA_ZA_SEBE)
+    # Dokumentacija SM: svaki zaposleni čita važeća izdanja (plan 3.13a).
+    from dokumentacija_sm.dozvole import CITANJE as dokumentacija_sm_citanje
+    zaposleni_codes += list(dokumentacija_sm_citanje)
     zaposleni_role, _ = Role.objects.get_or_create(
         slug="zaposleni",
         defaults={

@@ -13,8 +13,8 @@ Inventar celog sistema: [`dokumentacija/00-inventar-i-plan-dokumentacije.md`](do
 Interni ERP sistem Instituta IMS. Django 5.0 monolit, Python 3.12, Microsoft SQL Server,
 Celery + Redis, Windows server. Bez REST API-ja — sve je server-side Django templates.
 
-**12 poslovnih modula:** Flota (vozni park), Kadrovi, Finansijska analitika, Nabavka,
-Potraživanja, Pravna služba, Ugovori, Menice, Mobilna telefonija, Isplate, Knjiženje (od 07.10.2026.), Administracija.
+**13 poslovnih modula:** Flota (vozni park), Kadrovi, Finansijska analitika, Nabavka,
+Potraživanja, Pravna služba, Ugovori, Menice, Mobilna telefonija, Isplate, Knjiženje (od 07.10.2026.), Dokumentacija SM (od 07.12.2026.), Administracija.
 
 Obim: ~59.500 linija Pythona, 351 fajl, 280 šablona, 146 migracija, 550 testova.
 
@@ -49,6 +49,7 @@ Ako tražiš formulu, gledaj u `services/` ili `support/` — ne u `views/`.
 | Obustave za mobilne telefone | `mobilni/withholdings.py` |
 | Generisanje virmana za banku | `isplate/services/virman.py` |
 | Knjiženje fiskalnih računa iz Isplata (slanje, dorada, knjiženje) | `knjizenje/services.py` |
+| Dokumentacija SM: objava i povlačenje izdanja, izvoz IZ 004 i IZ 006 (fajlovi van `media/`) | `dokumentacija_sm/services.py` |
 | Sinhronizacija potraživanja | `potrazivanja/services/sync.py` |
 | Snimci izvora nabavke (EUF, UF, roba) | `nabavka/services/` |
 | Pravni i disciplinski postupci | `pravna/views.py`, `pravna/views_disciplinski.py` |
@@ -224,6 +225,9 @@ Puna tabela rasporeda: [`dokumentacija/docs/09-odrzavanje.md`](dokumentacija/doc
 | 12 | **Stara organizacija je ugašena (28.09.2026.) — Finansije, Nabavka, Potraživanja, Flota i Kadrovi su na registru** (od 28.09.2026., `PRAVA_PO_REGISTRU` u `base.py`): obuhvat daju **odobrene** dodele uloga (`organizacija.DodelaUloge`), ne `allowed_center_codes`/`allowed_centers`/`…:view_all`; centar u Finansijama je `LedgerEntry.org_centar` (registar na datum knjiženja), ne `center`, a u Potraživanjima sinhronizacija upisuje `center_code` iz registra. Flota: `fleet/support/obuhvat.py` (vozilo po današnjoj dodeli, spisak vozila ceo za svakoga sa obuhvatom — od 20.10.2026., putni nalog po šifri posla); nalozi za vozilo ne zavise od organizacije. Kadrovi: zaposleni pripada `Employee.org_node` (`organizacija/services/zaposleni.py`). `OrganizationalUnit` održava registar (01:40); obuhvat se dodeljuje na ekranu Organizacija → Dodele uloga, ne u formi korisnika. `allowed_center_codes`/`allowed_centers` su samo istorija — ne čitaj ih u novom kodu (izuzetak: nasleđena Naplata). Korisnik bez odobrene dodele ne vidi ništa. Ostali moduli još rade po starim pravima. U testovima je prekidač isključen (`testing.py`); novi put se proverava sa `override_settings` |
 | 13 | **NIS putnička / teretna je vrsta kartice, ne kategorija vozila** (od 27.10.2026.): NIS izdaje po polovini meseca dve fakture („Putničko“ / „Teretno“) po kartici; kartice svake fakture su u PDF specifikaciji uz nju na SEF-u, čitaju se u `NisKarticaFakture` (`fleet/support/nis_kartice.py`, `pypdf`). Izveštaji NIS po šifri posla i kontrola faktura dele po kartici i porede **svaku fakturu posebno** — zbir obe nije provera. Ne vraćaj podelu na `vehicle.category`: neka vozila su u Floti putnička, a kartica im je na teretnoj fakturi |
 | 14 | **Točenje na dan smene vozila ide samo na jedan obračun putnog naloga** (`fleet/support/putni_nalog_gorivo.py`): opšte pravilo — u nalog koji se tog dana zatvara (od 27.10.2026.); za vozila upisana u kod (`TOCENJE_NA_DAN_SMENE_U_NAREDNI_NALOG`, od 30.11.2026. samo BG3380-NU) — u nalog koji se tog dana otvara. Oba su pisano odobrena; ne ujednačavaj ih |
+| 15 | **Filteri na spiskovima prate obrazac aplikacije** — ne pravi sopstvenu karticu sa lupom i X: `<form id="…-filter" method="get" class="fleet-list-filter">` (stil iz `fleet/includes/list_styles.html`), polja `form-control` sa `data-auto-filter` (bez dugmeta za pretragu), na kraju „Poništi” (`btn-outline-secondary`, `mdi-filter-remove`) i `{% include 'mobilni/mobile/_auto_filter_script.html' with form_id=… %}`. Uzor: `hr/templates/hr/employee_list.html`. `base.html` (`hideFreeTextFilterInputs`) **sakriva i prazni** svako `q`/`search` polje u GET formi — polje za tekst koje treba da se vidi mora imati `data-visible-filter` |
+| 16 | **Link za preuzimanje fajla mora imati `download`** (ili `data-no-preloader`; PDF u novoj kartici `target="_blank"`). `base.html` pali loader na klik na svaki `<a>`; preuzimanje ne menja stranicu, pa loader ostaje upaljen. Sam prepoznaje samo `.csv/.xls/.xlsx` na kraju putanje, `export` u putanji i parametre `?export`/`?izvoz` — ne i rute kao `/…/fajl/izvorni/` ili `/…/izvoz/?lista=…`. Uzor testa: `dokumentacija_sm/tests.py: PreuzimanjeBezLoaderaTests` |
+| 17 | **Tema nije čist Bootstrap 5** (`fleet/static/fleet/dist/css/style.css`): granica `xl` je **1600 px** (ne 1200), pa `col-xl-*`/`d-xl-*` na ekranu 1366–1536 ne važe; **nema** `gap-*`, `me-*`/`ms-*`, `text-end`, `g-2`/`g-3` — dugmad i ikonice se lepe. Raspored kolona radi sopstvenim CSS gridom, posle ikonice stavi običan razmak, razmak dugmadi daj sopstvenom klasom (zakrpa za hero dugmad je u `base.html`) |
 
 ---
 

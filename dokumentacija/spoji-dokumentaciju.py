@@ -44,6 +44,8 @@ REDOSLED = [
     "dokumentacija/docs/moduli/03-11-arhiva.md",
     "dokumentacija/docs/moduli/03-11-arhiva-plan.md",
     "dokumentacija/docs/moduli/03-12-knjizenje.md",
+    "dokumentacija/docs/moduli/03-13-dokumentacija-sm.md",
+    "dokumentacija/docs/moduli/03-13-dokumentacija-sm-plan.md",
     "dokumentacija/docs/04-baza-podataka.md",
     "dokumentacija/docs/05-poslovni-procesi.md",
     "dokumentacija/docs/06-analize-i-obracuni.md",

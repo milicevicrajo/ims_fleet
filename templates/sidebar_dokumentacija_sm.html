@@ -1,0 +1,43 @@
+{% load static %}
+<aside class="left-sidebar" data-sidebarbg="skin5">
+  <div class="scroll-sidebar">
+    <nav class="sidebar-nav">
+      <ul id="sidebarnav" class="pt-4">
+        {% if dokumentacija_sm_permissions.spisak %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:spisak' %}">
+            <i class="mdi mdi-file-certificate-outline"></i><span class="hide-menu">Dokumenti</span>
+          </a>
+        </li>{% endif %}
+        {% if dokumentacija_sm_permissions.novo %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:novo' %}">
+            <i class="mdi mdi-bell-outline"></i><span class="hide-menu">Šta je novo</span>
+          </a>
+        </li>{% endif %}
+        {% if dokumentacija_sm_permissions.dokument_novi %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:dokument_novi' %}">
+            <i class="mdi mdi-file-plus-outline"></i><span class="hide-menu">Novi dokument</span>
+          </a>
+        </li>{% endif %}
+        {% if dokumentacija_sm_permissions.izvoz %}
+        <li class="sidebar-item"><span class="sidebar-link text-uppercase small opacity-75" style="pointer-events:none">
+          <i class="mdi mdi-file-table-outline"></i><span class="hide-menu">Evidencije</span></span></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:izvoz' %}?lista=vazeci" download>
+            <i class="mdi mdi-microsoft-excel"></i><span class="hide-menu">Lista važećih (IZ 004)</span>
+          </a>
+        </li>
+        <li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:izvoz' %}?lista=izdanja" download>
+            <i class="mdi mdi-microsoft-excel"></i><span class="hide-menu">Evidencija izdanja (IZ 006)</span>
+          </a>
+        </li>
+        <li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'dokumentacija_sm:izvoz' %}?lista=vazeci&amp;format=stampa" target="_blank">
+            <i class="mdi mdi-printer"></i><span class="hide-menu">Štampa liste važećih</span>
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+</aside>

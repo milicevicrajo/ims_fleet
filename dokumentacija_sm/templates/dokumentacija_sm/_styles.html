@@ -1,0 +1,77 @@
+<style>
+  /* Tema aplikacije (fleet/dist/css/style.css) nema ove Bootstrap 5 pomoćne klase — bez njih se dugmad lepe. */
+  .gap-2 { gap: .5rem !important; } .gap-3 { gap: 1rem !important; } .text-end { text-align: right !important; }
+  .ms-1 { margin-left: .25rem !important; }
+  .dsm-hero { border-radius: 8px; background: linear-gradient(135deg, #14395b 0%, #2f5d7c 60%, #4f7a8a 100%);
+    color: #fff; padding: 20px 24px; margin-bottom: 16px; box-shadow: 0 10px 26px rgba(20, 57, 91, .18); }
+  .dsm-hero h1 { font-size: 1.55rem; margin: 0; }
+  .dsm-hero p { margin: 6px 0 0; color: rgba(255,255,255,.86); }
+  .dsm-kartica { background: #fff; border: 1px solid #e3e6ec; border-radius: 8px; margin-bottom: 16px; }
+  .dsm-kartica > header { padding: 10px 16px; border-bottom: 1px solid #eef0f4; background: #fafbfd;
+    border-radius: 8px 8px 0 0; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .dsm-kartica > div { padding: 14px 16px; }
+  .dsm-harmonika { margin-bottom: 10px; }
+  .dsm-harmonika > summary { list-style: none; cursor: pointer; padding: 12px 16px; background: #fafbfd; border-radius: 8px;
+    font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; user-select: none; }
+  .dsm-harmonika > summary::-webkit-details-marker { display: none; }
+  .dsm-harmonika > summary:hover { background: #f1f5f9; }
+  .dsm-harmonika[open] > summary { border-bottom: 1px solid #eef0f4; border-radius: 8px 8px 0 0; }
+  /* Raspored detalja: sopstvena granica 1200 px — tema pomera Bootstrap „xl” na 1600 px, pa se *-xl-* klase ne koriste. */
+  .dsm-detalj-red { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .dsm-nav { display: none; }
+  @media (min-width: 1200px) {
+    .dsm-detalj { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start;
+      --dsm-visina: max(520px, calc(100vh - 250px)); }
+    .dsm-detalj-red { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: start; }
+    /* Tri kolone iste visine: drvo, PDF i desne kartice; duži sadržaj se skroluje unutar kolone. */
+    .dsm-nav { display: flex; height: var(--dsm-visina); }
+    .dsm-kolona { height: var(--dsm-visina); }
+    .dsm-pregled { display: flex; flex-direction: column; }
+    .dsm-pregled > .dsm-napomena { flex: 0 0 auto; }
+    .dsm-pregled > .dsm-pdf { flex: 1 1 auto; height: auto; min-height: 0; }
+    .dsm-pregled > .dsm-kartica { flex: 1 1 auto; margin-bottom: 0; }
+    .dsm-strana { overflow-y: auto; padding-right: 4px; }
+    .dsm-strana > .dsm-kartica:last-child { margin-bottom: 0; }
+  }
+  /* Kartica navigacije: naslov i pretraga stoje gore, skroluje se samo lista. */
+  .dsm-nav { flex-direction: column; background: #fff; border: 1px solid #e3e6ec; border-radius: 8px; font-size: .84rem;
+    overflow: hidden; }
+  .dsm-nav-naslov { flex: 0 0 auto; padding: 10px 12px; border-bottom: 1px solid #eef0f4; background: #fafbfd;
+    font-weight: 600; font-size: .9rem; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .dsm-nav-naslov .dsm-broj { font-weight: 400; font-size: .72rem; }
+  .dsm-nav-pretraga { flex: 0 0 auto; padding: 8px; border-bottom: 1px solid #eef0f4; }
+  .dsm-nav-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 8px 8px; }
+  .dsm-nav-grupa > summary { list-style: none; cursor: pointer; padding: 4px 4px; border-radius: 4px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: #334155; user-select: none; }
+  .dsm-nav-grupa > summary::-webkit-details-marker { display: none; }
+  .dsm-nav-grupa > summary:hover { background: #f1f5f9; }
+  .dsm-nav-grupa > summary small { color: #94a3b8; font-weight: 400; }
+  .dsm-nav-grupa > summary .mdi-folder-outline, .dsm-nav-grupa > summary .mdi-folder-open-outline { color: #c58a00; }
+  .dsm-nav-grupa[open] .dsm-strelica { transform: rotate(90deg); }
+  .dsm-nav-grupa ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 22px; border-left: 1px dotted #cbd5e1; margin-left: 10px; }
+  .dsm-nav-grupa li a { display: block; padding: 1px 6px; border-radius: 4px; color: #1e3a5f; text-decoration: none;
+    font-family: Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dsm-nav-grupa li a:hover { background: #e8f0fb; }
+  .dsm-nav-grupa li a.aktivan { background: #14395b; color: #fff; font-weight: 700; }
+  .dsm-strelica { display: inline-block; margin-right: 4px; color: #64748b; transition: transform .15s; }
+  .dsm-harmonika[open] .dsm-strelica { transform: rotate(90deg); }
+  .dsm-broj { min-width: 32px; text-align: center; border-radius: 999px; padding: 1px 9px; font-size: .78rem;
+    background: #e8f0fb; color: #174f83; border: 1px solid #c9d9ec; }
+  .dsm-oznaka { font-family: Consolas, monospace; font-weight: 700; color: #14395b; white-space: nowrap; }
+  .dsm-small { color: #64748b; font-size: .78rem; }
+  .dsm-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 8px;
+    font-weight: 600; font-size: .74rem; white-space: nowrap; }
+  .dsm-badge.novo { background: #e7f7ef; color: #147044; border: 1px solid #b7e3cb; }
+  .dsm-badge.nacrt { background: #fff4db; color: #7a4d00; border: 1px solid #f1d28d; }
+  .dsm-badge.povuceno { background: #fde8e8; color: #9b1c1c; border: 1px solid #f4b4b4; }
+  .dsm-badge.vazece { background: #e8f0fb; color: #174f83; border: 1px solid #c3d6f0; }
+  .dsm-tabela { font-size: .88rem; }
+  .dsm-tabela td { vertical-align: middle; }
+  .dsm-pdf { width: 100%; height: 78vh; border: 1px solid #e3e6ec; border-radius: 6px; background: #f4f6f9; }
+  .dsm-napomena { background: #fff8e6; border: 1px solid #f1d28d; color: #6b4a00; border-radius: 6px;
+    padding: 6px 12px; font-size: .84rem; margin-bottom: 10px; }
+  .dsm-podaci { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0; font-size: .9rem; }
+  .dsm-podaci dt { color: #6b7785; font-weight: 400; }
+  .dsm-podaci dd { margin: 0; }
+  tr.dsm-povucen td { color: #8a94a3; }
+</style>

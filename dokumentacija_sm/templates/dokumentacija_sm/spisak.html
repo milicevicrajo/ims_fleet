@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% comment %}Spisak važećih dokumenata SM po vrstama. Urednik vidi i dokumente bez važećeg izdanja, nacrte i (na zahtev) povučene.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "fleet/includes/list_styles.html" %}
+{% include "dokumentacija_sm/_styles.html" %}
+<div class="dsm-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h1><i class="mdi mdi-file-certificate-outline"></i> Dokumentacija SM</h1>
+    <p>Važeća dokumentacija sistema menadžmenta Instituta IMS. Važeće izdanje je uvek ovde; odštampan primerak je nekontrolisana kopija.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-light" href="{% url 'dokumentacija_sm:novo' %}"><i class="mdi mdi-bell-outline"></i> Šta je novo</a>
+    {% if urednik %}<a class="btn btn-warning" href="{% url 'dokumentacija_sm:dokument_novi' %}"><i class="mdi mdi-plus"></i> Novi dokument</a>{% endif %}
+  </div>
+</div>
+
+<style>
+  .dsm-filter-grid { display:grid; grid-template-columns:minmax(240px, 380px) 240px; grid-auto-flow:column; grid-auto-columns:max-content; justify-content:start; gap:12px; align-items:end; }
+  .dsm-filter-grid .btn { min-height:38px; }
+  .dsm-filter-grid .form-check { min-height:38px; display:flex; align-items:center; gap:6px; margin:0; }
+  @media (max-width: 991.98px) { .dsm-filter-grid { grid-auto-flow:row; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); } }
+</style>
+<form id="dsm-filter" method="get" class="fleet-list-filter mb-3"><div class="dsm-filter-grid">
+  <div><label class="form-label" for="id_q">Pretraga</label>{{ forma.q }}</div>
+  <div><label class="form-label" for="id_vrsta">Vrsta</label>{{ forma.vrsta }}</div>
+  {% if urednik %}<div class="form-check">{{ forma.povuceni }}<label class="form-check-label" for="id_povuceni">I povučeni</label></div>{% endif %}
+  <a href="{% url 'dokumentacija_sm:spisak' %}" class="btn btn-outline-secondary"><i class="mdi mdi-filter-remove"></i> Poništi</a>
+  {% if grupe|length > 1 %}<button type="button" class="btn btn-outline-secondary" data-dsm-harmonike="open" title="Otvori sve vrste"><i class="mdi mdi-unfold-more-horizontal"></i> Otvori sve</button>
+  <button type="button" class="btn btn-outline-secondary" data-dsm-harmonike="close" title="Zatvori sve vrste"><i class="mdi mdi-unfold-less-horizontal"></i> Zatvori sve</button>{% endif %}
+</div></form>
+
+{% for vrsta, naziv_vrste, clanovi in grupe %}
+{# Harmonika po vrsti: podrazumevano otvorena; zatvara se klikom ili dugmetom „Zatvori sve” u redu sa filterima. #}
+<details class="dsm-kartica dsm-harmonika" open>
+  <summary><span><i class="mdi mdi-chevron-right dsm-strelica"></i><i class="mdi mdi-folder-outline"></i> {{ naziv_vrste }}</span><span class="dsm-broj">{{ clanovi|length }}</span></summary>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 dsm-tabela">
+      <thead><tr><th style="width:110px">Oznaka</th><th>Naziv</th><th style="width:110px">Izdanje</th><th style="width:120px">Odobreno</th><th style="width:170px"></th></tr></thead>
+      <tbody>
+      {% for d in clanovi %}
+        <tr class="{% if d.povucen %}dsm-povucen{% endif %}">
+          <td><a class="dsm-oznaka" href="{% url 'dokumentacija_sm:dokument' d.pk %}">{{ d.oznaka|default:"—" }}</a></td>
+          <td><a href="{% url 'dokumentacija_sm:dokument' d.pk %}" class="text-reset">{{ d.naziv }}</a>
+            {% if d.novo %} <span class="dsm-badge novo">novo</span>{% endif %}
+            {% if d.ima_nacrt %} <span class="dsm-badge nacrt">nacrt</span>{% endif %}
+            {% if d.povucen %} <span class="dsm-badge povuceno">povučen</span>{% elif urednik and not d.vazece %} <span class="dsm-badge povuceno">bez važećeg izdanja</span>{% endif %}
+            {% if d.proistice_iz %}<div class="dsm-small">iz {{ d.proistice_iz.oznaka }}</div>{% endif %}</td>
+          <td>{{ d.vazece.oznaka|default:"—" }}</td>
+          <td class="text-nowrap">{{ d.vazece.datum_odobrenja|date:"d.m.Y."|default:"—" }}</td>
+          <td class="text-end text-nowrap">
+            {% if d.vazece and d.vazece.pdf %}<a class="btn btn-sm btn-outline-primary" href="{% url 'dokumentacija_sm:fajl' d.vazece.pk 'pdf' %}" target="_blank" title="Otvori PDF"><i class="mdi mdi-file-pdf-box"></i> PDF</a>{% endif %}
+            {% if d.vazece and d.vazece.izvorni_fajl %}{% if d.ima_izvorni_za_sve or urednik %}<a class="btn btn-sm btn-outline-success" href="{% url 'dokumentacija_sm:fajl' d.vazece.pk 'izvorni' %}" title="Preuzmi za popunjavanje" download><i class="mdi mdi-download"></i> {% if d.ima_izvorni_za_sve %}Obrazac{% else %}Word{% endif %}</a>{% endif %}{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</details>
+{% empty %}
+<div class="dsm-kartica"><div class="text-center text-muted py-4">{% if filtrirano %}Nema dokumenata za izabrane filtere.{% else %}Još nema objavljenih dokumenata.{% endif %}</div></div>
+{% endfor %}
+{% include 'mobilni/mobile/_auto_filter_script.html' with form_id='dsm-filter' %}
+<script>
+  document.querySelectorAll('[data-dsm-harmonike]').forEach(function (dugme) {
+    dugme.addEventListener('click', function () {
+      var otvori = dugme.dataset.dsmHarmonike === 'open';
+      document.querySelectorAll('details.dsm-harmonika').forEach(function (d) { d.open = otvori; });
+    });
+  });
+</script>
+{% endblock %}

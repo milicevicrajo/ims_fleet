@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "dokumentacija_sm/_styles.html" %}
+<div class="dsm-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h1><i class="mdi mdi-bell-outline"></i> Šta je novo</h1>
+    <p>Objavljena izdanja i povučeni dokumenti u poslednjih {{ dana }} dana.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'dokumentacija_sm:spisak' %}"><i class="mdi mdi-arrow-left"></i> Spisak</a>
+</div>
+
+<section class="dsm-kartica">
+  <header><span>Nova izdanja</span><span class="dsm-small">{{ objavljena|length }}</span></header>
+  <div class="p-0"><table class="table table-sm table-hover mb-0 dsm-tabela">
+    <thead><tr><th>Objavljeno</th><th>Oznaka</th><th>Naziv</th><th>Izdanje</th><th>Opis izmene</th></tr></thead>
+    <tbody>
+    {% for i in objavljena %}
+      <tr>
+        <td class="text-nowrap">{{ i.objavljeno|date:"d.m.Y." }}</td>
+        <td><a class="dsm-oznaka" href="{% url 'dokumentacija_sm:dokument' i.dokument.pk %}">{{ i.dokument.oznaka|default:"—" }}</a></td>
+        <td><a class="text-reset" href="{% url 'dokumentacija_sm:dokument' i.dokument.pk %}">{{ i.dokument.naziv }}</a></td>
+        <td>{{ i.oznaka }}</td>
+        <td class="dsm-small" style="white-space:pre-line">{{ i.opis_izmene|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="text-center text-muted py-3">Nema novih izdanja.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="dsm-kartica">
+  <header><span>Povučeni dokumenti</span><span class="dsm-small">{{ povuceni|length }}</span></header>
+  <div class="p-0"><table class="table table-sm mb-0 dsm-tabela">
+    <thead><tr><th>Povučen</th><th>Oznaka</th><th>Naziv</th><th>Razlog</th></tr></thead>
+    <tbody>
+    {% for d in povuceni %}
+      <tr><td class="text-nowrap">{{ d.povucen_datum|date:"d.m.Y." }}</td><td class="dsm-oznaka">{{ d.oznaka|default:"—" }}</td>
+        <td>{{ d.naziv }}</td><td class="dsm-small">{{ d.povucen_razlog }}</td></tr>
+    {% empty %}
+      <tr><td colspan="4" class="text-center text-muted py-3">Nema povučenih dokumenata.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

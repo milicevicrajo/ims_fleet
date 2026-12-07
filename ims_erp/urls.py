@@ -19,6 +19,7 @@ urlpatterns = [
     path("organizacija/", include("organizacija.urls", namespace="organizacija")),
     path("arhiva/", include("arhiva.urls", namespace="arhiva")),
     path("knjizenje/", include("knjizenje.urls", namespace="knjizenje")),
+    path("dokumentacija-sm/", include("dokumentacija_sm.urls", namespace="dokumentacija_sm")),
     path("", include("core.urls")),
 ]
 

@@ -26,6 +26,7 @@ def current_app(request):
         "organizacija": "sidebar_organizacija.html",
         "arhiva": "sidebar_arhiva.html",
         "knjizenje": "sidebar_knjizenje.html",
+        "dokumentacija_sm": "sidebar_dokumentacija_sm.html",
     }
     nabavka_codes = [
         "dashboard",
@@ -87,6 +88,11 @@ def current_app(request):
         "arhiva_permissions": {
             code: user_has_role_permission(request.user, f"arhiva:{code}")
             for code in ("delovodnik", "pisarnica", "kategorije")
+        },
+        # Dokumentacija SM (plan 3.13a): čitanje ima uloga Zaposleni, ostalo urednik.
+        "dokumentacija_sm_permissions": {
+            code: user_has_role_permission(request.user, f"dokumentacija_sm:{code}")
+            for code in ("spisak", "novo", "dokument_novi", "izvoz")
         },
         "sidebar_template": sidebar_map.get(app, "sidebar_fleet.html"),
         # Organizaciju vide svi prijavljeni korisnici (organizacija/views.py). Uporedni izvestaj

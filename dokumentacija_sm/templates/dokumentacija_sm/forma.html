@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% comment %}Zajednička forma urednika: novi dokument, izmena podataka, novo izdanje, povlačenje.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "dokumentacija_sm/_styles.html" %}
+<div class="dsm-hero">
+  <h1>{{ naslov }}</h1>
+  {% if opis %}<p>{{ opis }}</p>{% endif %}
+</div>
+<section class="dsm-kartica" style="max-width: 860px">
+  <div>
+    <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}
+      {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+      {% for polje in forma %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="{{ polje.id_for_label }}">{{ polje.label }}{% if polje.field.required %} *{% endif %}</label>
+          {{ polje }}
+          {% if polje.help_text %}<div class="form-text">{{ polje.help_text }}</div>{% endif %}
+          {% for e in polje.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">{{ dugme }}</button>
+        <a class="btn btn-outline-secondary" href="{% if dokument %}{% url 'dokumentacija_sm:dokument' dokument.pk %}{% else %}{% url 'dokumentacija_sm:spisak' %}{% endif %}">Odustani</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

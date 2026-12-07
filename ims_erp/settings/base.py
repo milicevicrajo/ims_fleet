@@ -128,6 +128,7 @@ INSTALLED_APPS = [
     'organizacija.apps.OrganizacijaConfig',
     'arhiva.apps.ArhivaConfig',
     'knjizenje.apps.KnjizenjeConfig',
+    'dokumentacija_sm.apps.DokumentacijaSmConfig',
 
     'django.contrib.admin',
     'django.contrib.auth',
@@ -285,6 +286,11 @@ PRAVA_PO_REGISTRU = {"finansije": True, "nabavka": True, "potrazivanja": True, "
 # Arhiva: format delovodnog broja (plan arhive, O-1). {centar} je oznaka centra glavne OJ predmeta.
 ARHIVA_FORMAT_BROJA = "{centar}-{broj}"
 ARHIVA_FORMAT_PODBROJA = "{osnovni}/{podbroj}"
+
+# Dokumentacija SM (plan 3.13a): fajlovi van MEDIA_ROOT — /media/ se uz DEBUG=True servira bez prijave.
+# Otvaraju se samo kroz `dokumentacija_sm:fajl`. Fascikla mora biti u rezervnoj kopiji, a isporuka koda je ne dira.
+DOKUMENTACIJA_SM_STORAGE_ROOT = os.getenv("DOKUMENTACIJA_SM_STORAGE_ROOT", str(BASE_DIR / "dokumentacija_sm_skladiste"))
+DOKUMENTACIJA_SM_MAX_FAJL = int(os.getenv("DOKUMENTACIJA_SM_MAX_FAJL", str(30 * 1024 * 1024)))
 
 CELERY_TASK_ROUTES = {
     'fleet.tasks.run_nis_command': {'queue': 'selenium'},

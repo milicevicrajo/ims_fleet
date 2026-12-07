@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% comment %}Detalj dokumenta: PDF važećeg izdanja u stranici, obrasci koji proističu, istorija izmena. Urednik: nacrti, objava, povlačenje.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "dokumentacija_sm/_styles.html" %}
+<div class="dsm-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h1>{% if dokument.oznaka %}<span class="dsm-oznaka-naslov">{{ dokument.oznaka }}</span> {% endif %}{{ dokument.naziv }}</h1>
+    <p>{{ dokument.get_vrsta_display }}{% if vazece %} · izdanje {{ vazece.oznaka }}{% if vazece.datum_odobrenja %} od {{ vazece.datum_odobrenja|date:"d.m.Y." }}{% endif %}{% endif %}
+      {% if dokument.povucen %} · <strong>povučen {{ dokument.povucen_datum|date:"d.m.Y." }}</strong>{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'dokumentacija_sm:spisak' %}"><i class="mdi mdi-arrow-left"></i> Spisak</a>
+    {% if vazece and vazece.pdf %}<a class="btn btn-light" href="{% url 'dokumentacija_sm:fajl' vazece.pk 'pdf' %}?preuzmi=1" download><i class="mdi mdi-download"></i> PDF</a>{% endif %}
+    {% if vazece and vazece.izvorni_fajl %}{% if dokument.ima_izvorni_za_sve or urednik %}<a class="btn btn-success" href="{% url 'dokumentacija_sm:fajl' vazece.pk 'izvorni' %}" download><i class="mdi mdi-file-word-box"></i> {% if dokument.ima_izvorni_za_sve %}Obrazac za popunjavanje{% else %}Izvorni fajl{% endif %}</a>{% endif %}{% endif %}
+    {% if urednik %}
+      <a class="btn btn-warning" href="{% url 'dokumentacija_sm:izdanje_novo' dokument.pk %}"><i class="mdi mdi-file-upload-outline"></i> Novo izdanje</a>
+      <a class="btn btn-outline-light" href="{% url 'dokumentacija_sm:dokument_izmena' dokument.pk %}"><i class="mdi mdi-pencil"></i> Podaci</a>
+      {% if not dokument.povucen %}<a class="btn btn-outline-light" href="{% url 'dokumentacija_sm:povuci' dokument.pk %}"><i class="mdi mdi-archive-arrow-down-outline"></i> Povuci</a>{% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="dsm-detalj">
+<aside class="dsm-nav" aria-label="Dokumenti po vrstama">
+  <header class="dsm-nav-naslov"><span><i class="mdi mdi-file-tree-outline"></i> Dokumenti</span><span class="dsm-broj" title="Dokumenata">{{ navigacija_ukupno }}</span></header>
+  <div class="dsm-nav-pretraga"><input type="search" class="form-control form-control-sm" id="dsm-nav-filter" placeholder="Pretraga oznake ili naziva…" aria-label="Brza pretraga dokumenta" data-visible-filter></div>
+  <div class="dsm-nav-lista">
+  {% for vrsta, naziv_vrste, clanovi in navigacija %}
+  <details class="dsm-nav-grupa"{% if vrsta == dokument.vrsta %} open{% endif %}>
+    <summary title="{{ naziv_vrste }}"><i class="mdi mdi-chevron-right dsm-strelica"></i><i class="mdi mdi-folder{% if vrsta == dokument.vrsta %}-open{% endif %}-outline"></i> <span>{{ naziv_vrste }}</span> <small>{{ clanovi|length }}</small></summary>
+    <ul>{% for d in clanovi %}<li><a href="{% url 'dokumentacija_sm:dokument' d.pk %}" title="{{ d.oznaka }} {{ d.naziv }}"{% if d.pk == dokument.pk %} class="aktivan" aria-current="page"{% endif %}>{% if d.oznaka %}{{ d.oznaka }}{% else %}{{ d.naziv|truncatechars:22 }}{% endif %}</a></li>{% endfor %}</ul>
+  </details>
+  {% endfor %}
+  </div>
+</aside>
+<div class="dsm-detalj-sadrzaj">
+<div class="dsm-detalj-red">
+  <div class="dsm-kolona dsm-pregled">
+    {% if vazece and vazece.pdf %}
+      <div class="dsm-napomena"><i class="mdi mdi-information-outline"></i> Važeće izdanje je uvek u IMS ERP. Odštampan primerak je nekontrolisana kopija.</div>
+      <iframe class="dsm-pdf" src="{% url 'dokumentacija_sm:fajl' vazece.pk 'pdf' %}" title="{{ dokument }}"></iframe>
+    {% else %}
+      <div class="dsm-kartica"><div class="text-muted">Dokument nema važeće izdanje.{% if urednik %} Postavite nacrt i objavite ga.{% endif %}</div></div>
+    {% endif %}
+  </div>
+
+  <div class="dsm-kolona dsm-strana">
+    {% if urednik and nacrti %}
+    <section class="dsm-kartica">
+      <header><span><i class="mdi mdi-file-clock-outline"></i> Nacrti</span><span class="dsm-small">vidi samo urednik</span></header>
+      <div>
+      {% for n in nacrti %}
+        <div class="{% if not forloop.last %}border-bottom pb-3 mb-3{% endif %}">
+          <div class="d-flex justify-content-between align-items-center">
+            <strong>{{ n.oznaka }}</strong> <span class="dsm-badge nacrt">nacrt</span>
+          </div>
+          <div class="dsm-small">postavio {{ n.postavio|default:"—" }}, {{ n.postavljeno|date:"d.m.Y. H:i" }}</div>
+          {% if n.opis_izmene %}<div class="mt-1" style="white-space:pre-line">{{ n.opis_izmene }}</div>{% endif %}
+          {% if n.isti_pdf %}<div class="dsm-napomena mt-2 mb-0">Isti PDF već postoji u izdanju {{ n.isti_pdf.oznaka }}.</div>{% endif %}
+          <div class="d-flex gap-2 my-2">
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'dokumentacija_sm:fajl' n.pk 'pdf' %}" target="_blank"><i class="mdi mdi-file-pdf-box"></i> PDF</a>
+            {% if n.izvorni_fajl %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dokumentacija_sm:fajl' n.pk 'izvorni' %}" download><i class="mdi mdi-download"></i> {{ n.izvorni_naziv|truncatechars:24 }}</a>{% endif %}
+          </div>
+          <form method="post" action="{% url 'dokumentacija_sm:izdanje_objavi' n.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+            <div class="col-6"><label class="form-label mb-0 small">Datum odobrenja</label>{{ objava_forma.datum_odobrenja }}</div>
+            <div class="col-6"><label class="form-label mb-0 small">Odobrio</label>{{ objava_forma.odobrio }}</div>
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-sm btn-success flex-fill" type="submit"
+                      onclick="return confirm('Objaviti izdanje {{ n.oznaka }}? Postaće važeće za sve zaposlene{% if vazece %}, a izdanje {{ vazece.oznaka }} se povlači{% endif %}.')"><i class="mdi mdi-check-decagram"></i> Objavi</button>
+            </div>
+          </form>
+          <form method="post" action="{% url 'dokumentacija_sm:izdanje_brisanje' n.pk %}" class="mt-2">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-danger w-100" type="submit" onclick="return confirm('Obrisati nacrt {{ n.oznaka }}?')"><i class="mdi mdi-delete-outline"></i> Obriši nacrt</button>
+          </form>
+        </div>
+      {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="dsm-kartica">
+      <header><span>Podaci</span></header>
+      <div><dl class="dsm-podaci">
+        <dt>Oznaka</dt><dd class="dsm-oznaka">{{ dokument.oznaka|default:"—" }}</dd>
+        <dt>Vrsta</dt><dd>{{ dokument.get_vrsta_display }}</dd>
+        {% if dokument.proistice_iz %}<dt>Proističe iz</dt><dd><a href="{% url 'dokumentacija_sm:dokument' dokument.proistice_iz.pk %}">{{ dokument.proistice_iz }}</a></dd>{% endif %}
+        {% if dokument.vlasnik %}<dt>Vlasnik</dt><dd>{{ dokument.vlasnik }}</dd>{% endif %}
+        {% if vazece %}<dt>Važeće izdanje</dt><dd>{{ vazece.oznaka }}{% if vazece.datum_odobrenja %}, {{ vazece.datum_odobrenja|date:"d.m.Y." }}{% endif %}</dd>
+        {% if vazece.odobrio %}<dt>Odobrio</dt><dd>{{ vazece.odobrio }}</dd>{% endif %}{% endif %}
+        {% if dokument.povucen %}<dt>Povučen</dt><dd>{{ dokument.povucen_datum|date:"d.m.Y." }} — {{ dokument.povucen_razlog }}</dd>{% endif %}
+        {% if urednik and dokument.napomena %}<dt>Napomena</dt><dd>{{ dokument.napomena }}</dd>{% endif %}
+      </dl></div>
+    </section>
+
+    {% if proisticu %}
+    <section class="dsm-kartica">
+      <header><span>Obrasci i dokumenti koji proističu</span><span class="dsm-small">{{ proisticu|length }}</span></header>
+      <div class="p-0"><ul class="list-group list-group-flush">
+        {% for p in proisticu %}<li class="list-group-item"><a href="{% url 'dokumentacija_sm:dokument' p.pk %}"><span class="dsm-oznaka">{{ p.oznaka }}</span> {{ p.naziv }}</a></li>{% endfor %}
+      </ul></div>
+    </section>
+    {% endif %}
+
+    <section class="dsm-kartica">
+      <header><span>Istorija izmena</span><span class="dsm-small">{{ istorija|length }}</span></header>
+      <div class="p-0"><table class="table table-sm mb-0 dsm-tabela">
+        <thead><tr><th>Izdanje</th><th>Datum</th><th>Opis izmene</th></tr></thead>
+        <tbody>
+        {% for i in istorija %}
+          <tr>
+            <td class="text-nowrap">{{ i.oznaka }}
+              {% if i.je_vazece %}<span class="dsm-badge vazece">važeće</span>{% elif i.je_nacrt %}<span class="dsm-badge nacrt">nacrt</span>{% endif %}
+              {% if urednik and not i.je_nacrt and not i.je_vazece and i.pdf %}<a class="ms-1" href="{% url 'dokumentacija_sm:fajl' i.pk 'pdf' %}" target="_blank" title="PDF povučenog izdanja"><i class="mdi mdi-file-pdf-box"></i></a>{% endif %}</td>
+            <td class="text-nowrap">{{ i.datum_odobrenja|date:"d.m.Y."|default:"—" }}</td>
+            <td class="dsm-small" style="white-space:pre-line">{{ i.opis_izmene|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3" class="text-muted text-center">Nema izdanja.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+</div>
+</div>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var nav = document.querySelector('.dsm-nav');
+    if (!nav) { return; }
+    var lista = nav.querySelector('.dsm-nav-lista');
+    var aktivan = lista.querySelector('a.aktivan');
+    function prikaziAktivan() {  // posle punog učitavanja, kad su stilovi i visine konačni
+      if (!aktivan) { return; }
+      var pomak = aktivan.getBoundingClientRect().top - lista.getBoundingClientRect().top + lista.scrollTop;
+      lista.scrollTop = Math.max(0, pomak - lista.clientHeight / 3);
+    }
+    if (document.readyState === 'complete') { prikaziAktivan(); } else { window.addEventListener('load', prikaziAktivan); }
+    var polje = document.getElementById('dsm-nav-filter');
+    var otvorene = null;
+    polje.addEventListener('input', function () {
+      var q = polje.value.trim().toLowerCase().replace(/\s+/g, ' ');
+      var grupe = nav.querySelectorAll('details.dsm-nav-grupa');
+      if (q && otvorene === null) { otvorene = Array.prototype.map.call(grupe, function (g) { return g.open; }); }
+      grupe.forEach(function (g, i) {
+        var ima = 0;
+        g.querySelectorAll('li').forEach(function (li) {
+          var vidi = !q || li.textContent.toLowerCase().indexOf(q) !== -1 || li.firstChild.title.toLowerCase().indexOf(q) !== -1;
+          li.style.display = vidi ? '' : 'none';
+          if (vidi) { ima += 1; }
+        });
+        g.style.display = ima ? '' : 'none';
+        g.open = q ? ima > 0 : otvorene[i];
+      });
+      if (!q) { otvorene = null; }
+    });
+  });
+</script>
+{% endblock %}

@@ -97,6 +97,13 @@
                  title="Ugovori">
                 <i class="mdi mdi-file-document-multiple"></i><span class="app-label">Ugovori</span>
               </a>
+              {% if dokumentacija_sm_permissions.spisak %}
+              <a class="nav-link {% if current_app == 'dokumentacija_sm' %}active{% endif %}"
+                 href="{% url 'switch_app' 'dokumentacija_sm' %}?next={% url 'dokumentacija_sm:spisak' %}"
+                 title="Dokumentacija sistema menadžmenta">
+                <i class="mdi mdi-file-certificate-outline"></i><span class="app-label">Dokumentacija SM</span>
+              </a>
+              {% endif %}
               {% if arhiva_permissions.delovodnik %}
               <a class="nav-link {% if current_app == 'arhiva' %}active{% endif %}"
                  href="{% url 'switch_app' 'arhiva' %}?next={% url 'arhiva:delovodnik' %}"
