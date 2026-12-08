@@ -15,7 +15,8 @@ from django.urls import reverse
 
 from arhiva.access import predmeti
 from arhiva.models import EvidencionaKnjiga, Kategorija, Predmet, VerzijaListe
-from arhiva.services import delovodnik, lista
+from arhiva.pretraga import normalizuj
+from arhiva.services import delovodnik, kancelarko, lista
 from core.models import PermissionCode, Role, RolePermission
 from organizacija.models import DodelaUloge, OrgNode, OrgNodeVersion
 
@@ -239,9 +240,13 @@ class EkraniTests(RegistarMixin, TestCase):
     def test_delovodnik_detalj_podbroj_storno(self):
         self.upis()
         predmet = Predmet.objects.get()
-        spisak = self.client.get(reverse("arhiva:delovodnik"), {"godina": 2026})
-        self.assertContains(spisak, "43-1")
+        spisak = self.client.get(reverse("arhiva:delovodnik"), {"godina": 2026}, follow=True)  # stara adresa → knjiga
+        self.assertEqual(spisak.redirect_chain[-1][0], reverse("arhiva:knjiga", args=[predmet.knjiga_id]))
+        self.assertContains(spisak, "Zahtev za ispitivanje")
         self.assertContains(spisak, "431 · Laboratorija za geotehniku")
+        self.assertContains(spisak, "Sledeći broj: <strong>2</strong>")
+        self.assertContains(spisak, "Zavedi dokument u knjigu dokumenata")
+        self.assertEqual((predmet.prijem_firma, predmet.oj_tekst), ("Putevi Srbije", "431"))
         self.assertContains(self.client.get(reverse("arhiva:predmet_detail", args=[predmet.pk])), "Novi akt u predmetu")
         self.client.post(reverse("arhiva:akt_add", args=[predmet.pk]), {"datum": "2026-10-02", "opis": "Odgovor", "smer": "izlazni"})
         self.assertEqual(list(predmet.akti.values_list("delovodni_broj", flat=True)), ["43-1", "43-1/2"])
@@ -281,7 +286,8 @@ class EkraniTests(RegistarMixin, TestCase):
         self.assertNotIn(str(projekat.pk), dict(grupe["3 · Naučni blok"]))  # naučni projekat se ne nudi
         odgovor = self.upis(glavna_oj=str(bez_naziva.pk))
         self.assertContains(odgovor, "Zavedeno pod brojem 43-1")
-        self.assertContains(self.client.get(reverse("arhiva:delovodnik")), "449 · Laboratorija za topl.tehniku")
+        knjiga = Predmet.objects.get().knjiga
+        self.assertContains(self.client.get(reverse("arhiva:knjiga", args=[knjiga.pk])), "449 · Laboratorija za topl.tehniku")
 
     def test_bez_dozvole(self):
         drugi = get_user_model().objects.create_user("bez-arhive", password="x")
@@ -292,7 +298,14 @@ class EkraniTests(RegistarMixin, TestCase):
     def test_meni(self):
         odgovor = self.client.get(reverse("arhiva:delovodnik"))
         self.assertContains(odgovor, reverse("arhiva:pisarnica"))
+        self.assertContains(odgovor, "Knjige dokumenata")
         self.assertContains(odgovor, "switch-app/arhiva/")
+
+    def test_knjige_dokumenata(self):
+        self.upis()
+        odgovor = self.client.get(reverse("arhiva:delovodnik"))
+        self.assertContains(odgovor, "Delovodnik 2026")
+        self.assertContains(odgovor, reverse("arhiva:knjiga", args=[Predmet.objects.get().knjiga_id]))
 
 
 @override_settings(PRAVA_PO_REGISTRU={"arhiva": True})
@@ -332,3 +345,191 @@ class ObuhvatTests(RegistarMixin, TestCase):
     def test_cela_firma(self):
         self.dodeli(cela_firma=True)
         self.assertEqual(self.vidi(), {self.p431, self.p41})
+
+
+# ------------------------------------------------------------------------------- uvoz iz Kancelarka (K1)
+
+KANCELARKO_REDOVI = [
+    # naziv fajla, broj, predmet, datum, slanje, prijem, OJ — kako ih daje izvoz iz Kancelarka
+    ("Захтев за испитивање", 1, "Захтев за испитивање", "05.01.2025", None, "Путеви Србије", 43),
+    ("Ponuda Grad Čačak", 2, "Ponuda Grad Čačak", "05.01.2025", "Град Чачак", None, "41/43"),
+    ("Интерни акт", 3, "Интерни акт", "06.01.2025", None, 431, 431),
+    (None, 4, None, None, None, None, None),
+    ("Уговор", 5, "Уговор", "07.01.2025", "ЈП Србијагас", "ЕПС", 2090),
+    ("Понуда", 6, "Понуда", "07.01.2025", "ЕПС", None, 20),
+]
+
+
+def kancelarko_xlsx(redovi, putanja, zaglavlje=kancelarko.KOLONE):
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Worksheet"
+    ws.append(zaglavlje)
+    for red in redovi:
+        ws.append(red)
+    wb.save(putanja)
+    return putanja
+
+
+class KancelarkoTests(RegistarMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.c2 = cvor(OrgNode.LEVEL_CENTER, "2", "Poslovni blok")
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.fajl = kancelarko_xlsx(KANCELARKO_REDOVI, self.dir / "delovodnik_info.xlsx")
+
+    def knjiga(self):
+        return EvidencionaKnjiga.objects.get(godina=2025)
+
+    def test_uvoz(self):
+        izvestaj = kancelarko.uvezi(self.fajl)
+        self.assertEqual((izvestaj.godina, izvestaj.redova, izvestaj.novih, izvestaj.prazni), (2025, 6, 6, [4]))
+        self.assertEqual(dict(izvestaj.nepravilne_oj), {"41/43": 1})
+        self.assertEqual(dict(izvestaj.oj_van_registra), {"2090": 1})
+        self.assertEqual((izvestaj.oba_polja, izvestaj.interni_prijem_oj), (1, 1))
+        knjiga = self.knjiga()
+        self.assertTrue(knjiga.istorijska)
+        self.assertEqual((knjiga.brojac.poslednji_broj, knjiga.uvezeno_iz), (6, "delovodnik_info.xlsx"))
+        upisi = {p.osnovni_broj: p for p in knjiga.predmeti.all()}
+        self.assertEqual({b: p.smer for b, p in upisi.items()},
+                         {1: "ulazni", 2: "izlazni", 3: "interni", 4: "interni", 5: "izlazni", 6: "izlazni"})
+        # Kancelarko vodi poslovni blok kao 20, registar kao centar 2: veza na centar, oznaka i broj kako su upisani
+        self.assertEqual((upisi[6].glavna_oj, upisi[6].oj_tekst, upisi[6].delovodni_broj), (self.c2, "20", "20-6"))
+        self.assertEqual((upisi[1].glavna_oj, upisi[1].delovodni_broj, upisi[1].prijem_firma), (self.c43, "43-1", "Путеви Србије"))
+        self.assertEqual((upisi[3].glavna_oj, upisi[3].delovodni_broj), (self.oj431, "431-3"))  # OJ iz registra
+        self.assertEqual((upisi[2].glavna_oj, upisi[2].oj_tekst, upisi[2].delovodni_broj), (None, "41/43", "2"))
+        self.assertEqual((upisi[5].glavna_oj, upisi[5].oj_tekst, upisi[5].delovodni_broj), (None, "2090", "2090-5"))
+        self.assertTrue(upisi[4].prazan)
+        self.assertEqual(upisi[4].datum_zavodjenja, datetime.date(2025, 1, 6))  # datum prethodnog upisa
+        self.assertEqual(knjiga.predmeti.filter(izvor=Predmet.Izvor.KANCELARKO).count(), 6)
+        self.assertEqual(sorted(knjiga.predmeti.values_list("akti__podbroj", flat=True)), [1] * 6)
+
+    def test_ponovni_uvoz_dopunjuje_i_ne_brise(self):
+        kancelarko.uvezi(self.fajl)
+        self.assertEqual(kancelarko.uvezi(self.fajl).istih, 6)
+        redovi = [list(r) for r in KANCELARKO_REDOVI[:3]]
+        redovi[0][2] = "Захтев за испитивање — допуна"
+        redovi.append(("Ново", 7, "Ново", "08.01.2025", None, "НИС", 43))
+        izvestaj = kancelarko.uvezi(kancelarko_xlsx(redovi, self.dir / "drugi.xlsx"))
+        self.assertEqual((izvestaj.novih, izvestaj.izmenjenih, izvestaj.istih), (1, 1, 2))
+        knjiga = self.knjiga()
+        self.assertEqual(knjiga.predmeti.count(), 7)  # 4, 5 i 6 nisu u novom fajlu, ali se ne brišu
+        self.assertEqual(knjiga.brojac.poslednji_broj, 7)
+        prvi = knjiga.predmeti.get(osnovni_broj=1)
+        self.assertEqual(prvi.akti.get(podbroj=1).opis, "Захтев за испитивање — допуна")
+
+    def test_izvoz_isti_kao_kancelarko(self):
+        kancelarko.uvezi(self.fajl)
+        self.assertEqual(kancelarko.uporedi(self.fajl, self.knjiga().predmeti.order_by("osnovni_broj")), [])
+
+    def test_probni_uvoz_i_zakljucenje(self):
+        izvestaj = kancelarko.uvezi(self.fajl, dry_run=True)
+        self.assertEqual(izvestaj.novih, 6)
+        self.assertFalse(Predmet.objects.exists())
+        kancelarko.uvezi(self.fajl, zakljuci=True, ko=self.korisnik)
+        knjiga = self.knjiga()
+        self.assertTrue(knjiga.zakljucena)
+        self.assertEqual(knjiga.broj_akata_pri_zakljucenju, 6)
+        with self.assertRaises(ValidationError):
+            kancelarko.uvezi(self.fajl)  # zaključena knjiga se ne menja
+
+    def test_odbija_los_fajl(self):
+        with self.assertRaises(ValidationError):
+            kancelarko.uvezi(kancelarko_xlsx(KANCELARKO_REDOVI, self.dir / "z.xlsx", zaglavlje=("Broj", "Predmet")))
+        dve_godine = KANCELARKO_REDOVI + [("X", 7, "X", "05.01.2026", None, "Y", 43)]
+        with self.assertRaises(ValidationError):
+            kancelarko.uvezi(kancelarko_xlsx(dve_godine, self.dir / "g.xlsx"))
+        self.zavedi(datum=datetime.date(2025, 3, 3))  # u knjizi već ima upisa iz aplikacije
+        with self.assertRaises(ValidationError):
+            kancelarko.uvezi(self.fajl)
+
+    def test_uvezena_knjiga_samo_za_citanje(self):
+        kancelarko.uvezi(self.fajl)
+        with self.assertRaises(ValidationError):
+            self.zavedi(datum=datetime.date(2025, 3, 3))
+        predmet = self.knjiga().predmeti.get(osnovni_broj=1)
+        with self.assertRaises(ValidationError):
+            delovodnik.dodaj_podbroj(predmet, datum=datetime.date(2025, 3, 3), opis="x", zaveo=self.korisnik)
+        with self.assertRaises(ValidationError):
+            delovodnik.storniraj(predmet, razlog="x", ko=self.korisnik)
+
+    def test_komanda(self):
+        from io import StringIO
+
+        izlaz = StringIO()
+        call_command("import_delovodnik_kancelarko", str(self.fajl), "--provera", stdout=izlaz)
+        self.assertIn("6 upisa", izlaz.getvalue())
+        self.assertIn("isti kao izvoz iz Kancelarka", izlaz.getvalue())
+
+
+class PregledKnjigeTests(RegistarMixin, TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.fajl = kancelarko_xlsx(KANCELARKO_REDOVI, self.dir / "delovodnik_info.xlsx")
+        kancelarko.uvezi(self.fajl)
+        self.knjiga = EvidencionaKnjiga.objects.get(godina=2025)
+        self.korisnik.roles.add(uloga("arhiva-citanje", "arhiva:delovodnik", "arhiva:pisarnica", "arhiva:predmet_detail"))
+        self.client.force_login(self.korisnik)
+        self.url = reverse("arhiva:knjiga", args=[self.knjiga.pk])
+
+    def brojevi(self, **filteri):
+        odgovor = self.client.get(self.url, filteri)
+        self.assertEqual(odgovor.status_code, 200)
+        return [p.osnovni_broj for p in odgovor.context["redovi"]]
+
+    def test_normalizacija(self):
+        self.assertEqual(normalizuj("  Град ЧАЧАК, Đurđevdan  "), "grad cacak, djurdjevdan")
+        self.assertEqual(normalizuj("Љиљана Њиве Џеп Ћуприја"), "ljiljana njive dzep cuprija")
+
+    def test_pregled_i_pretraga_latinicom(self):
+        odgovor = self.client.get(self.url)
+        self.assertContains(odgovor, "Захтев за испитивање")
+        self.assertContains(odgovor, "samo za čitanje")
+        self.assertNotContains(odgovor, "Zavedi dokument u knjigu dokumenata")
+        self.assertContains(odgovor, 'izvoz=xlsx" download')
+        self.assertEqual(self.brojevi(), [6, 5, 4, 3, 2, 1])
+        self.assertEqual(self.brojevi(q="cacak"), [2])
+        self.assertEqual(self.brojevi(q="putevi srbije"), [1])
+        self.assertEqual(self.brojevi(q="Путеви"), [1])
+        self.assertEqual(self.brojevi(q="srbijagas"), [5])
+
+    def test_filteri(self):
+        self.assertEqual(self.brojevi(oj="43"), [1])
+        self.assertEqual(self.brojevi(vrsta="izlazni"), [6, 5, 2])
+        self.assertEqual(self.brojevi(od="2025-01-06", do="2025-01-06"), [4, 3])
+        self.assertEqual(len(self.client.get(self.url, {"po_strani": 10}).context["redovi"]), 6)
+        self.assertEqual(self.client.get(self.url, {"po_strani": 10}).context["strana"].paginator.per_page, 10)
+
+    def test_izvoz_u_excel(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        odgovor = self.client.get(self.url, {"izvoz": "xlsx"})
+        self.assertEqual(odgovor.status_code, 200)
+        self.assertIn("delovodnik_info_2025.xlsx", odgovor["Content-Disposition"])
+        ws = load_workbook(BytesIO(odgovor.content)).active
+        self.assertEqual(ws.title, "Worksheet")
+        ocekivano = [tuple(r) for r in load_workbook(self.fajl).active.iter_rows(values_only=True)]
+        self.assertEqual([tuple(r) for r in ws.iter_rows(values_only=True)], ocekivano)
+        filtrirano = load_workbook(BytesIO(self.client.get(self.url, {"izvoz": "xlsx", "q": "cacak"}).content)).active
+        self.assertEqual(filtrirano.max_row, 2)
+
+    def test_detalj_uvezenog_upisa(self):
+        predmet = self.knjiga.predmeti.get(osnovni_broj=2)
+        odgovor = self.client.get(reverse("arhiva:predmet_detail", args=[predmet.pk]))
+        self.assertContains(odgovor, "Град Чачак")
+        self.assertContains(odgovor, "bez veze sa registrom")
+        self.assertNotContains(odgovor, "Novi akt u predmetu")
+
+    def test_knjige_dokumenata(self):
+        odgovor = self.client.get(reverse("arhiva:delovodnik"))
+        self.assertContains(odgovor, "Delovodnik 2025")
+        self.assertContains(odgovor, "Uvezena iz Kancelarka")

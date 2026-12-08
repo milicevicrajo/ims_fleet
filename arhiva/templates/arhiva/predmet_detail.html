@@ -3,30 +3,35 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% include "arhiva/_styles.html" %}
-<div class="arhiva-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+<div class="arhiva-hero d-flex flex-wrap justify-content-between align-items-center">
   <div>
-    <h1><span class="arhiva-broj text-white">{{ predmet.delovodni_broj }}</span> · {{ predmet.naslov|truncatechars:70 }}</h1>
-    <p>{{ predmet.get_smer_display }} · zavedeno {{ predmet.datum_zavodjenja|date:"d.m.Y." }}{% if predmet.zaveo %} · {{ predmet.zaveo.get_username }}{% endif %}</p>
+    <h1><span class="arhiva-broj text-white">{{ predmet.delovodni_broj }}</span> · {{ predmet.naslov|default:"prazan upis"|truncatechars:70 }}</h1>
+    <p>{{ predmet.get_smer_display }} · zavedeno {{ predmet.datum_zavodjenja|date:"d.m.Y." }}{% if predmet.zaveo %} · {{ predmet.zaveo.get_username }}{% endif %}{% if predmet.izvor == "kancelarko" %} · uvezeno iz Kancelarka{% endif %}</p>
   </div>
-  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:delovodnik' %}?godina={{ predmet.knjiga.godina }}"><i class="mdi mdi-arrow-left"></i> Delovodnik</a>
+  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:knjiga' predmet.knjiga_id %}"><i class="mdi mdi-arrow-left"></i> {{ predmet.knjiga }}</a>
 </div>
 
 {% if predmet.storniran %}
 <div class="alert alert-danger"><i class="mdi mdi-cancel"></i> <strong>Storniran</strong> {{ predmet.stornirano_at|date:"d.m.Y. H:i" }}{% if predmet.stornirao %} ({{ predmet.stornirao.get_username }}){% endif %}: {{ predmet.razlog_storna }}. Broj {{ predmet.delovodni_broj }} se ne koristi ponovo.</div>
 {% endif %}
 
-<div class="row g-3">
+<div class="row">
   <div class="col-lg-7">
     <section class="arhiva-kartica">
       <header>Podaci iz delovodnika</header>
       <div><dl class="arhiva-podaci">
-        <dt>Delovodni broj</dt><dd class="arhiva-broj">{{ predmet.delovodni_broj }}</dd>
-        <dt>Predmet</dt><dd>{{ predmet.naslov }}</dd>
+        <dt>Knjiga</dt><dd>{{ predmet.knjiga }}{% if samo_citanje %} <span class="arhiva-small">— samo za čitanje</span>{% endif %}</dd>
+        <dt>Broj</dt><dd class="arhiva-broj">{{ predmet.osnovni_broj }}{% if predmet.delovodni_broj != predmet.osnovni_broj|stringformat:"s" %} <span class="arhiva-small">({{ predmet.delovodni_broj }})</span>{% endif %}</dd>
+        <dt>Predmet</dt><dd>{{ predmet.naslov|default:"—" }}</dd>
+        <dt>Datum zavođenja</dt><dd>{{ predmet.datum_zavodjenja|date:"d.m.Y." }}</dd>
+        <dt>Prijem dokumenta/Firma</dt><dd>{{ predmet.prijem_firma|default:"—" }}</dd>
+        <dt>Slanje dokumenta/Firma</dt><dd>{{ predmet.slanje_firma|default:"—" }}</dd>
         <dt>Smer</dt><dd><span class="arhiva-badge {{ predmet.smer }}">{{ predmet.get_smer_display }}</span></dd>
-        <dt>Pošiljalac / primalac</dt><dd>{{ predmet.korespondent|default:"—" }}{% if predmet.mesto %}, {{ predmet.mesto }}{% endif %}</dd>
-        <dt>Akt pošiljaoca</dt><dd>{{ predmet.broj_akta_posiljaoca|default:"—" }}{% if predmet.datum_akta_posiljaoca %} od {{ predmet.datum_akta_posiljaoca|date:"d.m.Y." }}{% endif %}</dd>
-        <dt>Organizaciona jedinica</dt><dd>{{ oj|default:"—" }}</dd>
-        <dt>Kategorija</dt><dd>{% if predmet.kategorija %}{{ predmet.kategorija.redni_broj }}. {{ predmet.kategorija.naziv }} <span class="arhiva-small">(oznaka {{ predmet.kategorija.klasifikaciona_oznaka }}, rok {{ predmet.kategorija.rok_tekst }})</span>{% else %}<span class="arhiva-badge warn">bez kategorije</span> <span class="arhiva-small">— obavezna pri završetku predmeta</span>{% endif %}</dd>
+        {% if predmet.mesto %}<dt>Mesto</dt><dd>{{ predmet.mesto }}</dd>{% endif %}
+        {% if predmet.broj_akta_posiljaoca or predmet.datum_akta_posiljaoca %}<dt>Akt pošiljaoca</dt><dd>{{ predmet.broj_akta_posiljaoca|default:"—" }}{% if predmet.datum_akta_posiljaoca %} od {{ predmet.datum_akta_posiljaoca|date:"d.m.Y." }}{% endif %}</dd>{% endif %}
+        <dt>Organizaciona jedinica</dt><dd>{{ oj|default:predmet.oj_tekst|default:"—" }}{% if predmet.oj_tekst and not predmet.glavna_oj_id %} <span class="arhiva-small">(upisano u Kancelarku, bez veze sa registrom)</span>{% endif %}</dd>
+        <dt>Izvor</dt><dd>{{ predmet.get_izvor_display }}</dd>
+        {% if predmet.izvor != "kancelarko" or predmet.kategorija %}<dt>Kategorija</dt><dd>{% if predmet.kategorija %}{{ predmet.kategorija.redni_broj }}. {{ predmet.kategorija.naziv }} <span class="arhiva-small">(oznaka {{ predmet.kategorija.klasifikaciona_oznaka }}, rok {{ predmet.kategorija.rok_tekst }})</span>{% else %}<span class="arhiva-badge warn">bez kategorije</span> <span class="arhiva-small">— obavezna pri završetku predmeta</span>{% endif %}</dd>{% endif %}
         <dt>Status</dt><dd>{{ predmet.get_status_display }}</dd>
         {% if predmet.napomena %}<dt>Napomena</dt><dd>{{ predmet.napomena|linebreaksbr }}</dd>{% endif %}
       </dl></div>

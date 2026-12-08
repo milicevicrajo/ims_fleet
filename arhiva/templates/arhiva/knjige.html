@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% comment %}Knjige dokumenata (kao u Kancelarku): jedna knjiga delovodnika po godini.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-book-open-page-variant"></i> Knjige dokumenata</h1>
+  <p>Delovodnik po godinama. Knjige uvezene iz programa Kancelarko služe samo za čitanje.</p>
+</div>
+
+<section class="arhiva-kartica">
+  <header><span>Knjige</span><span class="arhiva-small">{{ knjige|length }}</span></header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover table-bordered mb-0 arhiva-tabela kancelarko-tabela">
+      <thead><tr><th>Naziv knjige</th><th>Godina</th><th>Broj upisa</th><th>Poslednji broj</th><th>Sledeći broj</th><th>Status</th><th>Akcije</th></tr></thead>
+      <tbody>
+      {% for k in knjige %}
+        <tr>
+          <td><a href="{% url 'arhiva:knjiga' k.pk %}"><strong>{{ k }}</strong></a></td>
+          <td>{{ k.godina }}</td>
+          <td>{{ k.broj_upisa }}</td>
+          <td>{{ k.poslednji_broj|default:"—" }}</td>
+          <td>{% if k.istorijska or k.zakljucena %}—{% else %}{{ k.poslednji_broj|add:1 }}{% endif %}</td>
+          <td>
+            {% if k.zakljucena %}<span class="arhiva-badge muted">Zaključena {{ k.zakljucena_at|date:"d.m.Y." }}</span>{% else %}<span class="arhiva-badge izlazni">Otvorena</span>{% endif %}
+            {% if k.istorijska %}<span class="arhiva-badge warn" title="{{ k.uvezeno_iz }}">Uvezena iz Kancelarka</span>{% endif %}
+          </td>
+          <td><a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:knjiga' k.pk %}"><i class="mdi mdi-eye"></i> Pregled</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Još nema knjiga. Knjiga se otvara prvim zavođenjem ili uvozom iz Kancelarka.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+{% endblock %}

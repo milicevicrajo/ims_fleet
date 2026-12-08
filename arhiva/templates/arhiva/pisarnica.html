@@ -11,7 +11,7 @@ otvorena sa istim smerom i OJ; broj se prikazuje u poruci i u spisku današnjih 
     <h1><i class="mdi mdi-inbox-arrow-down me-2"></i>Pisarnica</h1>
     <p>Zavođenje pošte u delovodnik. Broj dodeljuje sistem; pogrešan upis se ne briše nego stornira.</p>
   </div>
-  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:delovodnik' %}"><i class="mdi mdi-book-open-page-variant"></i> Delovodnik</a>
+  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:delovodnik' %}"><i class="mdi mdi-book-open-page-variant"></i> Knjige dokumenata</a>
 </div>
 
 {% if not ima_oj %}<div class="alert alert-danger py-2"><i class="mdi mdi-alert-octagon"></i> Registar organizacije nema nijedan centar ni OJ, pa predmet nema na koga da se zavede. Registar puni noćna sinhronizacija organizacije (01:40).</div>{% endif %}

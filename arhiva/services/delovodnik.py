@@ -50,6 +50,14 @@ def oznaka_centra(cvor):
     raise ValidationError("Predmet se zavodi na centar ili organizacionu jedinicu, ne na šifru posla.")
 
 
+def sifra_cvora(cvor):
+    """Šifra čvora registra (važeća verzija) — kako se OJ prikazuje u knjizi, npr. `43` ili `431`."""
+    from organizacija.models import OrgNodeVersion
+
+    verzija = OrgNodeVersion.objects.filter(node=cvor, valid_to__isnull=True).only("full_code").first()
+    return verzija.full_code if verzija else ""
+
+
 def knjiga_za(godina, vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK):
     knjiga, _ = EvidencionaKnjiga.objects.get_or_create(
         vrsta=vrsta, godina=godina, oznaka="",
@@ -73,6 +81,12 @@ def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=Smer.ULAZNI, **polja):
     brojac.poslednji_broj += 1
     brojac.save(update_fields=["poslednji_broj"])
     dodatne = polja.pop("dodatne_oj", None)
+    korespondent = (polja.get("korespondent") or "").strip()
+    if korespondent and smer == Smer.ULAZNI:
+        polja.setdefault("prijem_firma", korespondent)
+    elif korespondent and smer == Smer.IZLAZNI:
+        polja.setdefault("slanje_firma", korespondent)
+    polja.setdefault("oj_tekst", sifra_cvora(glavna_oj))
     predmet = Predmet.objects.create(
         knjiga=knjiga, osnovni_broj=brojac.poslednji_broj, delovodni_broj=formatiraj_broj(centar, brojac.poslednji_broj),
         datum_zavodjenja=datum, naslov=naslov.strip(), smer=smer, glavna_oj=glavna_oj, oznaka_centra=centar,
@@ -92,6 +106,8 @@ def dodaj_podbroj(predmet, *, datum, opis, zaveo, smer=None):
         raise ValidationError("Predmet je storniran. U njega se ne upisuju novi akti.")
     if predmet.knjiga.zakljucena:
         raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je zaključen.")
+    if predmet.knjiga.istorijska:
+        raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je uvezen iz ranijeg programa i služi samo za čitanje.")
     if not (opis or "").strip():
         raise ValidationError("Unesite opis akta.")
     podbroj = (predmet.akti.aggregate(n=Max("podbroj"))["n"] or 0) + 1
@@ -103,7 +119,9 @@ def dodaj_podbroj(predmet, *, datum, opis, zaveo, smer=None):
 @transaction.atomic
 def storniraj(predmet, *, razlog, ko):
     """Pogrešan upis se ne briše: broj ostaje, upisuje se razlog."""
-    predmet = Predmet.objects.select_for_update().get(pk=predmet.pk)
+    predmet = Predmet.objects.select_for_update().select_related("knjiga").get(pk=predmet.pk)
+    if predmet.knjiga.istorijska:
+        raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je uvezen iz ranijeg programa i služi samo za čitanje.")
     if predmet.storniran:
         raise ValidationError("Predmet je već storniran.")
     if not (razlog or "").strip():

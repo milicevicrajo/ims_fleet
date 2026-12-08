@@ -71,11 +71,19 @@ class StornoForm(forms.Form):
     razlog = forms.CharField(label="Razlog storna", widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}))
 
 
-class FilterDelovodnikaForm(forms.Form):
-    godina = forms.IntegerField(required=False, widget=forms.NumberInput(attrs={"class": "form-control"}))
-    smer = forms.ChoiceField(required=False, choices=[("", "Svi smerovi")] + list(Smer.choices),
-                             widget=forms.Select(attrs={"class": "form-select"}))
-    status = forms.ChoiceField(required=False, choices=[("", "Svi statusi")] + list(Predmet.Status.choices),
-                               widget=forms.Select(attrs={"class": "form-select"}))
-    q = forms.CharField(required=False, widget=forms.TextInput(attrs={
-        "class": "form-control", "placeholder": "Broj, predmet, pošiljalac ili primalac"}))
+class FilterKnjigeForm(forms.Form):
+    """Filteri pregleda knjige dokumenata (GET, `data-auto-filter`)."""
+
+    VRSTE = [("", "Sve"), (Smer.ULAZNI, "Prijem"), (Smer.IZLAZNI, "Slanje"), (Smer.INTERNI, "Interni / bez firme")]
+
+    q = forms.CharField(required=False)
+    od = forms.DateField(required=False)
+    do = forms.DateField(required=False)
+    oj = forms.CharField(required=False)
+    vrsta = forms.ChoiceField(required=False, choices=VRSTE)
+    po_strani = forms.TypedChoiceField(required=False, coerce=int, empty_value=None,
+                                       choices=[(n, n) for n in (10, 25, 50, 100)])
+
+    def __init__(self, *args, oj_izbor=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.oj_izbor = list(oj_izbor)

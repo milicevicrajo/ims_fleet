@@ -118,6 +118,9 @@ class EvidencionaKnjiga(models.Model):
     naziv = models.CharField(max_length=200, blank=True, default="")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OTVORENA)
     istorijska = models.BooleanField(default=False, help_text="Uvezena iz ranijeg programa, samo za čitanje.")
+    uvezeno_iz = models.CharField(max_length=255, blank=True, default="", verbose_name="Uvezeno iz fajla",
+                                  help_text="Poslednji uvoz iz Kancelarka (naziv fajla).")
+    uvezeno_at = models.DateTimeField(null=True, blank=True, verbose_name="Poslednji uvoz")
     zakljucena_at = models.DateTimeField(null=True, blank=True)
     zakljucio = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name="+")
@@ -161,6 +164,16 @@ class Smer(models.TextChoices):
 
 
 class Predmet(models.Model):
+    """Upis u knjigu dokumenata (delovodnik).
+
+    Kao u Kancelarku, upis ima dva polja firme: „Prijem dokumenta/Firma” (od koga je akt primljen) i „Slanje
+    dokumenta/Firma” (kome se šalje); smer se izvodi iz njih. Upisi uvezeni iz Kancelarka (`izvor`) čuvaju OJ kako
+    je upisana (`oj_tekst`), a vezu na registar (`glavna_oj`) samo kada se šifra prepozna."""
+
+    class Izvor(models.TextChoices):
+        APLIKACIJA = "aplikacija", "IMS ERP"
+        KANCELARKO = "kancelarko", "Kancelarko"
+
     class Status(models.TextChoices):
         ZAVEDEN = "zaveden", "Zaveden"
         RAZVEDEN = "razveden", "Razveden"
@@ -179,10 +192,17 @@ class Predmet(models.Model):
     mesto = models.CharField(max_length=100, blank=True, default="", verbose_name="Mesto")
     broj_akta_posiljaoca = models.CharField(max_length=100, blank=True, default="", verbose_name="Broj akta pošiljaoca")
     datum_akta_posiljaoca = models.DateField(null=True, blank=True, verbose_name="Datum akta pošiljaoca")
+    prijem_firma = models.CharField(max_length=255, blank=True, default="", verbose_name="Prijem dokumenta/Firma")
+    slanje_firma = models.CharField(max_length=255, blank=True, default="", verbose_name="Slanje dokumenta/Firma")
     glavna_oj = models.ForeignKey("organizacija.OrgNode", on_delete=models.PROTECT, related_name="arhiva_predmeti",
-                                  verbose_name="Organizaciona jedinica")
-    oznaka_centra = models.CharField(max_length=40, verbose_name="Oznaka centra (u broju)",
+                                  null=True, blank=True, verbose_name="Organizaciona jedinica")
+    oj_tekst = models.CharField(max_length=40, blank=True, default="", verbose_name="Organizaciona jedinica (upisano)",
+                                help_text="Oznaka OJ kako je upisana; kod uvoza iz Kancelarka i kada nema veze sa registrom.")
+    oznaka_centra = models.CharField(max_length=40, blank=True, default="", verbose_name="Oznaka centra (u broju)",
                                      help_text="Snimak u trenutku zavođenja; ulazi u delovodni broj.")
+    izvor = models.CharField(max_length=12, choices=Izvor.choices, default=Izvor.APLIKACIJA, verbose_name="Izvor")
+    pretraga = models.CharField(max_length=1200, blank=True, default="", editable=False,
+                                help_text="Broj, predmet, firme i OJ latinicom, malim slovima, bez kvačica (pretraga.normalizuj).")
     dodatne_oj = models.ManyToManyField("organizacija.OrgNode", blank=True, related_name="arhiva_predmeti_dodatno",
                                         verbose_name="Dodatne OJ")
     referent = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
@@ -213,9 +233,22 @@ class Predmet(models.Model):
     def __str__(self):
         return f"{self.delovodni_broj} · {self.naslov[:60]}"
 
+    def save(self, *args, **kwargs):
+        from arhiva.pretraga import tekst_pretrage
+
+        self.pretraga = tekst_pretrage(self)
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"pretraga"}
+        super().save(*args, **kwargs)
+
     @property
     def storniran(self):
         return self.status == self.Status.STORNIRAN
+
+    @property
+    def prazan(self):
+        """Prazan red iz Kancelarka (broj bez ijednog podatka) — uvozi se da niz ostane ceo."""
+        return self.izvor == self.Izvor.KANCELARKO and not self.naslov
 
 
 class Akt(models.Model):

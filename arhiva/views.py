@@ -1,4 +1,5 @@
-"""Arhiva — ekrani faze 1: delovodnik, pisarnica (brzi unos), detalj predmeta, šifarnik kategorija.
+"""Arhiva — ekrani: knjige dokumenata i pregled knjige (po uzoru na Kancelarko), pisarnica (brzi unos), detalj
+predmeta, šifarnik kategorija.
 
 `views` samo prikazuje; broj i pravila su u `services.delovodnik`.
 """
@@ -7,7 +8,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -15,9 +17,10 @@ from django.views.generic import TemplateView
 
 from arhiva import oj
 from arhiva.access import predmeti
-from arhiva.forms import AktForm, FilterDelovodnikaForm, PisarnicaForm, StornoForm
+from arhiva.forms import AktForm, FilterKnjigeForm, PisarnicaForm, StornoForm
 from arhiva.models import EvidencionaKnjiga, GrupaKategorija, Kategorija, Predmet, VerzijaListe
-from arhiva.services import delovodnik
+from arhiva.pretraga import reci_upita
+from arhiva.services import delovodnik, kancelarko
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
 
 
@@ -42,34 +45,95 @@ def _sa_oznakom_oj(predmeti_):
     return predmeti_
 
 
-class DelovodnikView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
-    template_name = "arhiva/delovodnik.html"
+class KnjigeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Knjige dokumenata (kao u Kancelarku): jedna knjiga delovodnika po godini.
+
+    Stara adresa `?godina=2026` vodi pravo u knjigu te godine."""
+
+    template_name = "arhiva/knjige.html"
+
+    def get(self, request, *args, **kwargs):
+        godina = request.GET.get("godina", "")
+        if godina.isdigit():
+            knjiga = EvidencionaKnjiga.objects.filter(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK, godina=int(godina),
+                                                      oznaka="").first()
+            if knjiga:
+                return redirect("arhiva:knjiga", pk=knjiga.pk)
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        forma = FilterDelovodnikaForm(self.request.GET or None)
-        godina = timezone.localdate().year
-        qs = _vidljivi(self.request.user)
-        if forma.is_valid():
-            f = forma.cleaned_data
-            godina = f.get("godina") or godina
-            if f.get("smer"):
-                qs = qs.filter(smer=f["smer"])
-            if f.get("status"):
-                qs = qs.filter(status=f["status"])
-            for rec in (f.get("q") or "").split():
-                qs = qs.filter(Q(delovodni_broj__icontains=rec) | Q(naslov__icontains=rec)
-                               | Q(korespondent__icontains=rec) | Q(broj_akta_posiljaoca__icontains=rec))
-        qs = qs.filter(knjiga__godina=godina, knjiga__vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK)
-        strana = Paginator(qs.annotate(broj_akata=Count("akti")).order_by("-osnovni_broj"), 50).get_page(self.request.GET.get("page"))
-        knjiga = EvidencionaKnjiga.objects.filter(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK, godina=godina, oznaka="").first()
+        knjige = list(EvidencionaKnjiga.objects.filter(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK)
+                      .select_related("brojac").annotate(broj_upisa=Count("predmeti")).order_by("-godina", "oznaka"))
+        for k in knjige:
+            k.poslednji_broj = getattr(getattr(k, "brojac", None), "poslednji_broj", 0)
+        ctx.update(title="Knjige dokumenata", knjige=knjige,
+                   moze_upis=user_has_role_permission(self.request.user, "arhiva:pisarnica"))
+        return ctx
+
+
+class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Pregled knjige dokumenata po uzoru na Kancelarko: kolone, filteri, 10/25/50/100 po strani, izvoz u Excel
+    sa istim kolonama kao izvoz iz Kancelarka (`?izvoz=xlsx`)."""
+
+    template_name = "arhiva/knjiga.html"
+    required_permission_code = "arhiva:delovodnik"
+    PO_STRANI = (10, 25, 50, 100)
+
+    def dispatch(self, request, *args, **kwargs):
+        self.knjiga = get_object_or_404(EvidencionaKnjiga.objects.select_related("brojac"), pk=kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, *args, **kwargs):
+        self.forma = FilterKnjigeForm(request.GET or None, oj_izbor=self._oj_izbor())
+        if request.GET.get("izvoz") == "xlsx":
+            return self._izvoz()
+        return super().get(request, *args, **kwargs)
+
+    def _oj_izbor(self):
+        return sorted(set(self.knjiga.predmeti.exclude(oj_tekst="").values_list("oj_tekst", flat=True)),
+                      key=lambda s: (not s.isdigit(), s.zfill(8) if s.isdigit() else s))
+
+    def _upisi(self):
+        qs = _vidljivi(self.request.user).filter(knjiga=self.knjiga)
+        if self.forma.is_valid():
+            f = self.forma.cleaned_data
+            if f.get("od"):
+                qs = qs.filter(datum_zavodjenja__gte=f["od"])
+            if f.get("do"):
+                qs = qs.filter(datum_zavodjenja__lte=f["do"])
+            if f.get("oj"):
+                qs = qs.filter(oj_tekst=f["oj"])
+            if f.get("vrsta"):
+                qs = qs.filter(smer=f["vrsta"])
+            for rec in reci_upita(f.get("q")):
+                qs = qs.filter(pretraga__icontains=rec)
+        return qs
+
+    def _izvoz(self):
+        sadrzaj = kancelarko.izvoz_xlsx(self._upisi().order_by("osnovni_broj"))
+        odgovor = HttpResponse(sadrzaj, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        odgovor["Content-Disposition"] = f'attachment; filename="delovodnik_info_{self.knjiga.godina}.xlsx"'
+        return odgovor
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        knjiga = self.knjiga
+        po_strani = self.forma.cleaned_data.get("po_strani") if self.forma.is_valid() else None
+        po_strani = po_strani if po_strani in self.PO_STRANI else 25
+        strana = Paginator(self._upisi().order_by("-osnovni_broj"), po_strani).get_page(self.request.GET.get("page"))
         parametri = self.request.GET.copy()
         parametri.pop("page", None)
-        ctx.update(title="Delovodnik", forma=forma, godina=godina, knjiga=knjiga, strana=strana,
+        parametri.pop("izvoz", None)
+        poslednji = getattr(getattr(knjiga, "brojac", None), "poslednji_broj", 0)
+        ctx.update(title=str(knjiga), knjiga=knjiga, forma=self.forma, strana=strana, po_strani=self.PO_STRANI,
                    redovi=_sa_oznakom_oj(strana.object_list), parametri=parametri.urlencode(),
-                   godine=sorted({godina, *EvidencionaKnjiga.objects.filter(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK)
-                                  .values_list("godina", flat=True)}, reverse=True),
-                   moze_upis=user_has_role_permission(self.request.user, "arhiva:pisarnica"))
+                   poslednji_broj=poslednji, sledeci_broj=poslednji + 1,
+                   ukupno=knjiga.predmeti.count(),
+                   samo_citanje=knjiga.istorijska or knjiga.zakljucena,
+                   moze_upis=(user_has_role_permission(self.request.user, "arhiva:pisarnica")
+                              and not knjiga.istorijska and not knjiga.zakljucena
+                              and knjiga.godina == timezone.localdate().year))
         return ctx
 
 
@@ -118,8 +182,11 @@ class PredmetDetailView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRe
                    akti=predmet.akti.select_related("zaveo").order_by("podbroj"),
                    oj=_sa_oznakom_oj([predmet])[0].oj_oznaka,
                    akt_forma=kwargs.get("akt_forma") or AktForm(), storno_forma=kwargs.get("storno_forma") or StornoForm(),
-                   moze_akt=user_has_role_permission(user, "arhiva:akt_add") and not predmet.storniran,
-                   moze_storno=user_has_role_permission(user, "arhiva:predmet_storniraj") and not predmet.storniran)
+                   samo_citanje=predmet.knjiga.istorijska or predmet.knjiga.zakljucena,
+                   moze_akt=(user_has_role_permission(user, "arhiva:akt_add") and not predmet.storniran
+                             and not predmet.knjiga.istorijska and not predmet.knjiga.zakljucena),
+                   moze_storno=(user_has_role_permission(user, "arhiva:predmet_storniraj") and not predmet.storniran
+                                and not predmet.knjiga.istorijska))
         return ctx
 
 

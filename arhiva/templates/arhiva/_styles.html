@@ -29,4 +29,21 @@
   .arhiva-podaci { display: grid; grid-template-columns: 190px 1fr; gap: 6px 12px; margin: 0; font-size: .9rem; }
   .arhiva-podaci dt { color: #6b7785; font-weight: 400; }
   .arhiva-podaci dd { margin: 0; }
+  /* Knjige dokumenata — raspored po uzoru na Kancelarko (tema nema gap-*/me-*, pa razmaci idu ovde). */
+  .arhiva-akcije { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .arhiva-info { background: #d9edf7; border: 1px solid #bce8f1; color: #31708f; border-radius: 6px;
+    padding: 10px 14px; margin-bottom: 14px; }
+  .arhiva-info.uvoz { background: #fcf8e3; border-color: #faebcc; color: #8a6d3b; }
+  .arhiva-info.zakljucena { background: #f2f4f7; border-color: #d9dee5; color: #526170; }
+  .arhiva-filter-grid { display: grid; gap: 10px; align-items: end;
+    grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(140px, 1fr)) minmax(120px, 1fr) minmax(150px, 1fr) minmax(90px, 110px) max-content; }
+  @media (max-width: 1199.98px) { .arhiva-filter-grid { grid-template-columns: 1fr 1fr; } }
+  .kancelarko-tabela thead th { background: #3c8dbc; color: #fff; border-color: #367fa9; font-weight: 600;
+    vertical-align: middle; }
+  .kancelarko-tabela td { vertical-align: top; }
+  .kancelarko-tabela .arhiva-broj-kol { white-space: nowrap; width: 1%; }
+  .arhiva-stranicenje { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 16px; }
+  .arhiva-stranicenje .pagination { margin: 0; }
+  .arhiva-prazno { color: #8a94a3; font-style: italic; }
 </style>
