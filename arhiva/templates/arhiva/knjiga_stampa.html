@@ -24,7 +24,7 @@
 <body>
   <div class="dugmad"><button type="button" onclick="window.print()">Štampaj</button></div>
   <h1>{{ knjiga }}{% if knjiga.probna %} (probna knjiga){% endif %}</h1>
-  <div class="podnaslov">Institut IMS · upisa: {{ ukupno }}{% if forma.data.q or forma.data.od or forma.data.do or forma.data.oj or forma.data.vrsta or forma.data.fajl %} (uz filtere){% endif %} · odštampano {{ sada|date:"d.m.Y. H:i" }}</div>
+  <div class="podnaslov">Institut IMS · upisa: {{ ukupno }}{% if forma.data.q or forma.data.od or forma.data.do or forma.data.oj or forma.data.vrsta or forma.data.fajl or forma.data.potpis or forma.data.poslato %} (uz filtere){% endif %} · odštampano {{ sada|date:"d.m.Y. H:i" }}</div>
   {% if skraceno %}<div class="upozorenje">Prikazano je prvih {{ najvise }} upisa od {{ ukupno }}. Suzite izbor filterima (npr. datum od–do) ili koristite izvoz u Excel.</div>{% endif %}
   <table>
     <thead><tr><th>Broj – Podbroj</th><th>Predmet</th><th>Datum zavođenja</th><th>Organizaciona jedinica</th><th>Prijem dokumenta/Firma</th><th>Slanje dokumenta/Firma</th></tr></thead>

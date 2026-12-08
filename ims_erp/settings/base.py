@@ -290,6 +290,10 @@ ARHIVA_FORMAT_PODBROJA = "{osnovni}/{podbroj}"
 # Fascikla mora biti u rezervnoj kopiji, a isporuka koda je ne dira.
 ARHIVA_STORAGE_ROOT = os.getenv("ARHIVA_STORAGE_ROOT", str(BASE_DIR / "arhiva_skladiste"))
 ARHIVA_MAX_FAJL = int(os.getenv("ARHIVA_MAX_FAJL", str(50 * 1024 * 1024)))
+# Arhiva K4: slanje e-poštom iz aplikacije je isključeno dok se ne podesi nalog (EMAIL_* i saglasnost Uprave).
+ARHIVA_SLANJE_EPOSTOM = os.getenv("ARHIVA_SLANJE_EPOSTOM", "0") == "1"
+ARHIVA_EMAIL_POSILJALAC = os.getenv("ARHIVA_EMAIL_POSILJALAC", "")
+ARHIVA_MAX_EPOSTA = int(os.getenv("ARHIVA_MAX_EPOSTA", str(20 * 1024 * 1024)))
 
 # Dokumentacija SM (plan 3.13a): fajlovi van MEDIA_ROOT — /media/ se uz DEBUG=True servira bez prijave.
 # Otvaraju se samo kroz `dokumentacija_sm:fajl`. Fascikla mora biti u rezervnoj kopiji, a isporuka koda je ne dira.

@@ -22,12 +22,13 @@ from django.views.generic import TemplateView
 from arhiva import oj
 from arhiva.access import predmeti
 from arhiva.forms import (AktForm, FilterArhivskeKnjigeForm, FilterKnjigeForm, IzmenaForm, KorespondentForm,
-                          LokacijaForm, NovaKnjigaForm, PisarnicaForm, PrilogForm, StornoForm, StvaralacForm,
-                          UpisArhivskeKnjigeForm)
+                          LokacijaForm, NovaKnjigaForm, OdbijPotpisForm, OtpremaForm, PisarnicaForm, PrilogForm,
+                          StornoForm, StvaralacForm, UpisArhivskeKnjigeForm, VratiPotpisanForm, ZahtevZaPotpisForm)
 from arhiva.models import (Akt, BrojacArhivskeKnjige, EvidencionaKnjiga, GrupaKategorija, Kategorija, Korespondent,
-                           Lokacija, Predmet, Prilog, Stvaralac, UpisArhivskeKnjige, VerzijaListe)
+                           Lokacija, Otprema, Predmet, Prilog, Stvaralac, UpisArhivskeKnjige, VerzijaListe,
+                           ZahtevZaPotpis)
 from arhiva.pretraga import reci_upita
-from arhiva.services import adresar, arhivska_knjiga, delovodnik, kancelarko
+from arhiva.services import adresar, arhivska_knjiga, delovodnik, kancelarko, otprema, potpis
 from arhiva.services import prilozi as prilozi_servis
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
 
@@ -121,6 +122,14 @@ class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
                 qs = qs.filter(pk__in=Prilog.objects.filter(predmet__knjiga=self.knjiga).values("predmet_id"))
             elif f.get("fajl") == "ne":
                 qs = qs.exclude(pk__in=Prilog.objects.filter(predmet__knjiga=self.knjiga).values("predmet_id"))
+            if f.get("potpis"):
+                qs = qs.filter(pk__in=ZahtevZaPotpis.objects.filter(predmet__knjiga=self.knjiga, status=f["potpis"])
+                               .values("predmet_id"))
+            poslati = Otprema.objects.filter(predmet__knjiga=self.knjiga, ishod=Otprema.Ishod.POSLATO).values("predmet_id")
+            if f.get("poslato") == "da":
+                qs = qs.filter(pk__in=poslati)
+            elif f.get("poslato") == "ne":
+                qs = qs.exclude(pk__in=poslati)
             for rec in reci_upita(f.get("q")):
                 qs = qs.filter(pretraga__icontains=rec)
         return qs
@@ -170,8 +179,13 @@ def _dodaj_brojeve(predmeti_):
     # kolonu koje nema u GROUP BY (greška 8127), a SQLite u testovima to propušta.
     akti = dict(Akt.objects.filter(predmet_id__in=ids).order_by().values_list("predmet_id").annotate(n=Count("pk")))
     fajlovi = dict(Prilog.objects.filter(predmet_id__in=ids).order_by().values_list("predmet_id").annotate(n=Count("pk")))
+    stanje = potpis.stanje_potpisa(ids)
+    poslati = otprema.poslati_upisi(ids)
     for p in predmeti_:
         p.broj_akata, p.broj_fajlova = akti.get(p.pk, 0), fajlovi.get(p.pk, 0)
+        p.ceka_potpis = ZahtevZaPotpis.Status.CEKA in stanje.get(p.pk, ())
+        p.potpisan = ZahtevZaPotpis.Status.POTPISAN in stanje.get(p.pk, ())
+        p.poslat = p.pk in poslati
     return predmeti_
 
 
@@ -234,7 +248,9 @@ class PredmetDetailView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRe
         user = self.request.user
         otvorena = predmet.knjiga.otvorena_za_upis
         moze = {kod: user_has_role_permission(user, f"arhiva:{kod}")
-                for kod in ("akt_add", "predmet_storniraj", "predmet_izmena", "prilog_dodaj")}
+                for kod in ("akt_add", "predmet_storniraj", "predmet_izmena", "prilog_dodaj", "potpis_zatrazi",
+                            "potpis_povuci", "otprema")}
+        aktivan = otvorena and not predmet.storniran
         ctx.update(title=f"Predmet {predmet.delovodni_broj}", predmet=predmet,
                    akti=predmet.akti.select_related("zaveo").prefetch_related("prilozi").order_by("podbroj"),
                    prilozi=predmet.prilozi.select_related("akt", "dodao"),
@@ -246,7 +262,15 @@ class PredmetDetailView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRe
                    moze_akt=moze["akt_add"] and not predmet.storniran and otvorena,
                    moze_storno=moze["predmet_storniraj"] and not predmet.storniran and not predmet.knjiga.istorijska,
                    moze_izmenu=moze["predmet_izmena"] and not predmet.storniran and otvorena,
-                   moze_prilog=moze["prilog_dodaj"] and not predmet.storniran and otvorena)
+                   moze_prilog=moze["prilog_dodaj"] and not predmet.storniran and otvorena,
+                   zahtevi=predmet.zahtevi_za_potpis.select_related("prilog", "potpisnik", "potpisani_prilog",
+                                                                    "zatrazio"),
+                   otpreme=predmet.otpreme.select_related("poslao").prefetch_related("prilozi"),
+                   moze_potpis=moze["potpis_zatrazi"] and aktivan,
+                   moze_povuci=moze["potpis_povuci"] and aktivan,
+                   moze_otpremu=moze["otprema"] and aktivan)
+        if ctx["moze_potpis"]:
+            ctx["potpis_forma"] = kwargs.get("potpis_forma") or ZahtevZaPotpisForm(predmet=predmet)
         return ctx
 
 
@@ -669,3 +693,135 @@ def lokacija_nova(request):
 @role_permission_required()
 def lokacija_izmena(request, pk):
     return _lokacija_forma(request, get_object_or_404(Lokacija, pk=pk))
+
+
+# ---------------------------------------------------------------- potpisivanje i slanje (K4)
+
+@login_required
+@require_POST
+@role_permission_required()
+def potpis_zatrazi(request, pk):
+    """Arhivar šalje PDF iz upisa potpisniku (Pošalji na potpis)."""
+    predmet = _predmet(request, pk)
+    forma = ZahtevZaPotpisForm(request.POST, predmet=predmet)
+    if forma.is_valid():
+        try:
+            zahtev = potpis.zatrazi(predmet, ko=request.user, **forma.cleaned_data)
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+        else:
+            messages.success(request, f"„{zahtev.prilog.naziv}” je poslat na potpis: {potpis.ime_korisnika(zahtev.potpisnik)}.")
+    else:
+        messages.error(request, "Izaberite PDF i potpisnika.")
+    return redirect("arhiva:predmet_detail", pk=predmet.pk)
+
+
+@login_required
+@require_POST
+@role_permission_required()
+def potpis_povuci(request, pk):
+    zahtev = get_object_or_404(ZahtevZaPotpis, pk=pk, predmet__in=_vidljivi(request.user).values("pk"))
+    try:
+        potpis.povuci(zahtev, ko=request.user, razlog=request.POST.get("razlog", ""))
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Zahtev za potpis je povučen.")
+    return redirect("arhiva:predmet_detail", pk=zahtev.predmet_id)
+
+
+class ZaPotpisivanjeView(ArhivaContextMixin, LoginRequiredMixin, TemplateView):
+    """Za potpisivanje (kao u Kancelarku): dokumenti koji čekaju potpis prijavljenog korisnika i istorija potpisanih.
+
+    Dozvola po ulozi se ne traži: korisnik vidi samo zahteve u kojima je on potpisnik."""
+
+    template_name = "arhiva/za_potpisivanje.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        moji = (ZahtevZaPotpis.objects.filter(potpisnik=self.request.user)
+                .select_related("predmet__knjiga", "prilog", "potpisani_prilog", "zatrazio"))
+        ctx.update(title="Za potpisivanje", cekaju=moji.filter(status=ZahtevZaPotpis.Status.CEKA),
+                   istorija=moji.exclude(status=ZahtevZaPotpis.Status.CEKA)[:50],
+                   vrati_forma=VratiPotpisanForm(), odbij_forma=OdbijPotpisForm())
+        return ctx
+
+
+def _moj_zahtev(request, pk):
+    return get_object_or_404(ZahtevZaPotpis.objects.select_related("predmet", "prilog"), pk=pk,
+                             potpisnik=request.user)
+
+
+@login_required
+def potpis_fajl(request, pk):
+    """PDF za potpis: preuzima ga potpisnik (ili ko vidi upis), da ga potpiše van aplikacije."""
+    zahtev = get_object_or_404(ZahtevZaPotpis.objects.select_related("prilog"), pk=pk)
+    if zahtev.potpisnik_id != request.user.pk and not (
+            user_has_role_permission(request.user, "arhiva:predmet_detail")
+            and _vidljivi(request.user).filter(pk=zahtev.predmet_id).exists()):
+        raise Http404
+    try:
+        otvoren = zahtev.prilog.fajl.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("Fajl nije pronađen u skladištu.")
+    return FileResponse(otvoren, filename=zahtev.prilog.naziv, as_attachment=True)
+
+
+@login_required
+@require_POST
+def potpis_vrati(request, pk):
+    zahtev = _moj_zahtev(request, pk)
+    forma = VratiPotpisanForm(request.POST, request.FILES)
+    if not forma.is_valid():
+        messages.error(request, "Izaberite potpisani PDF.")
+        return redirect("arhiva:za_potpisivanje")
+    try:
+        zahtev = potpis.vrati_potpisan(zahtev, forma.cleaned_data["fajl"], ko=request.user)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        poruka = f"Potpisani dokument je sačuvan uz upis {zahtev.predmet.delovodni_broj}."
+        if zahtev.provera == ZahtevZaPotpis.Provera.IZMENJEN or "Nije moguće potvrditi" in zahtev.provera_opis:
+            messages.warning(request, f"{poruka} {zahtev.provera_opis}")
+        else:
+            messages.success(request, poruka)
+    return redirect("arhiva:za_potpisivanje")
+
+
+@login_required
+@require_POST
+def potpis_odbij(request, pk):
+    zahtev = _moj_zahtev(request, pk)
+    try:
+        potpis.odbij(zahtev, ko=request.user, razlog=request.POST.get("razlog", ""))
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Dokument je vraćen bez potpisa.")
+    return redirect("arhiva:za_potpisivanje")
+
+
+@login_required
+@role_permission_required()
+def otprema_view(request, pk):
+    """Pošalji: e-pošta iz aplikacije (kada je uključena) ili zabeleška o slanju van aplikacije, poštom ili lično."""
+    from django.conf import settings
+
+    predmet = _predmet(request, pk)
+    forma = OtpremaForm(request.POST or None, predmet=predmet)
+    if request.method == "POST" and forma.is_valid():
+        try:
+            poslato = otprema.posalji(predmet, ko=request.user, **forma.cleaned_data)
+        except ValidationError as exc:
+            for polje, greske in (exc.message_dict.items() if hasattr(exc, "error_dict") else [(None, exc.messages)]):
+                forma.add_error(polje if polje in forma.fields else None, greske)
+        else:
+            if poslato.ishod == Otprema.Ishod.GRESKA:
+                messages.error(request, f"Slanje nije uspelo: {poslato.greska}")
+            else:
+                messages.success(request, f"{poslato.get_nacin_display()}: {poslato.primalac} — zabeleženo.")
+            return redirect("arhiva:predmet_detail", pk=predmet.pk)
+    return render(request, "arhiva/otprema.html", {
+        "title": f"Pošalji {predmet.delovodni_broj}", "predmet": predmet, "forma": forma,
+        "slanje_epostom": settings.ARHIVA_SLANJE_EPOSTOM,
+        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)

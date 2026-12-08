@@ -90,6 +90,42 @@
     {% endif %}
 
     <section class="arhiva-kartica">
+      <header><span>Potpis i slanje</span>
+        {% if moze_otpremu %}<a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:otprema' predmet.pk %}"><i class="mdi mdi-send-outline"></i> Pošalji</a>{% endif %}</header>
+      <div>
+        {% for z in zahtevi %}
+          <div class="arhiva-fajl">
+            <span><span class="arhiva-badge {% if z.status == 'potpisan' %}izlazni{% elif z.status == 'ceka' %}warn{% elif z.status == 'odbijen' %}storniran{% else %}muted{% endif %}">{{ z.get_status_display }}</span>
+              {{ z.prilog.naziv }} → {{ z.potpisnik.get_full_name|default:z.potpisnik.get_username }}
+              {% if z.potpisani_prilog %}<div class="arhiva-small"><i class="mdi mdi-check-decagram"></i> <a href="{% url 'arhiva:prilog' z.potpisani_prilog_id %}" target="_blank" rel="noopener">{{ z.potpisani_prilog.naziv }}</a> · {{ z.get_provera_display }}</div>{% endif %}
+              {% if z.odgovor %}<div class="arhiva-small">{{ z.odgovor }}</div>{% endif %}</span>
+            <span class="arhiva-small">{{ z.zatrazeno_at|date:"d.m.Y." }}{% if z.ceka and moze_povuci %}
+              <form method="post" action="{% url 'arhiva:potpis_povuci' z.pk %}" style="display:inline" onsubmit="return confirm('Povući zahtev za potpis?');">{% csrf_token %}<button class="btn btn-link btn-sm p-0" type="submit">povuci</button></form>{% endif %}</span>
+          </div>
+        {% endfor %}
+        {% for o in otpreme %}
+          <div class="arhiva-fajl">
+            <span><span class="arhiva-badge {% if o.ishod == 'poslato' %}izlazni{% else %}storniran{% endif %}"><i class="mdi mdi-send"></i> {{ o.get_ishod_display }}</span>
+              {{ o.get_nacin_display }} → {{ o.primalac }}{% if o.adresa %} <span class="arhiva-small">({{ o.adresa }})</span>{% endif %}
+              <div class="arhiva-small">{% for p in o.prilozi.all %}{{ p.naziv }}{% if not forloop.last %}, {% endif %}{% empty %}bez fajla{% endfor %}{% if o.greska %} · {{ o.greska|truncatechars:160 }}{% endif %}</div></span>
+            <span class="arhiva-small">{{ o.datum|date:"d.m.Y." }}{% if o.poslao %} · {{ o.poslao.get_username }}{% endif %}</span>
+          </div>
+        {% endfor %}
+        {% if not zahtevi and not otpreme %}<div class="arhiva-small">Dokument nije slat na potpis ni poslat.</div>{% endif %}
+        {% if moze_potpis %}
+          {% if potpis_forma.pdf %}
+          <form method="post" action="{% url 'arhiva:potpis_zatrazi' predmet.pk %}" class="arhiva-form arhiva-razmak-gore">{% csrf_token %}
+            <div class="mb-2"><label class="form-label" for="{{ potpis_forma.prilog.id_for_label }}">{{ potpis_forma.prilog.label }}</label>{{ potpis_forma.prilog }}</div>
+            <div class="mb-2"><label class="form-label" for="{{ potpis_forma.potpisnik.id_for_label }}">{{ potpis_forma.potpisnik.label }}</label>{{ potpis_forma.potpisnik }}</div>
+            <div class="mb-2"><label class="form-label" for="{{ potpis_forma.poruka.id_for_label }}">{{ potpis_forma.poruka.label }}</label>{{ potpis_forma.poruka }}</div>
+            <button class="btn btn-primary btn-sm" type="submit"><i class="mdi mdi-draw-pen"></i> Pošalji na potpis</button>
+          </form>
+          {% else %}<div class="arhiva-small arhiva-razmak-gore">Na potpis se šalje PDF — dodajte ga u Fajlove.</div>{% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="arhiva-kartica">
       <header><span>Istorija</span><span class="arhiva-small">{{ istorija|length }}</span></header>
       <div>
         <ul class="arhiva-istorija">

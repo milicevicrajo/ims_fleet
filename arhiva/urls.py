@@ -27,4 +27,11 @@ urlpatterns = [
     path("lokacije/", views.LokacijeView.as_view(), name="lokacije"),
     path("lokacije/nova/", views.lokacija_nova, name="lokacija_nova"),
     path("lokacije/<int:pk>/", views.lokacija_izmena, name="lokacija_izmena"),
+    path("predmeti/<int:pk>/potpis/", views.potpis_zatrazi, name="potpis_zatrazi"),
+    path("predmeti/<int:pk>/posalji/", views.otprema_view, name="otprema"),
+    path("za-potpisivanje/", views.ZaPotpisivanjeView.as_view(), name="za_potpisivanje"),
+    path("potpisi/<int:pk>/fajl/", views.potpis_fajl, name="potpis_fajl"),
+    path("potpisi/<int:pk>/vrati/", views.potpis_vrati, name="potpis_vrati"),
+    path("potpisi/<int:pk>/odbij/", views.potpis_odbij, name="potpis_odbij"),
+    path("potpisi/<int:pk>/povuci/", views.potpis_povuci, name="potpis_povuci"),
 ]

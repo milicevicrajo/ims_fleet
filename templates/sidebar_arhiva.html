@@ -13,6 +13,11 @@
             <i class="mdi mdi-file-document-edit-outline"></i><span class="hide-menu">Zavedi dokument</span>
           </a>
         </li>{% endif %}
+        <li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:za_potpisivanje' %}">
+            <i class="mdi mdi-draw-pen"></i><span class="hide-menu">Za potpisivanje{% if arhiva_za_potpis %} <span class="badge bg-warning text-dark">{{ arhiva_za_potpis }}</span>{% endif %}</span>
+          </a>
+        </li>
         {% if arhiva_permissions.arhivska_knjiga %}<li class="sidebar-item">
           <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:arhivska_knjiga' %}">
             <i class="mdi mdi-archive-outline"></i><span class="hide-menu">Arhivska knjiga</span>

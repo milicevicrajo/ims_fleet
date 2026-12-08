@@ -1040,3 +1040,233 @@ class EkraniArhivskeKnjigeTests(ArhivskaKnjigaMixin, TestCase):
         drugi = get_user_model().objects.create_user("drugi", password="x")
         self.client.force_login(drugi)
         self.assertEqual(self.client.get(reverse("arhiva:arhivska_knjiga")).status_code, 403)
+
+
+# ---------------------------------------------------------------- potpisivanje i slanje (K4)
+
+def pravi_pdf():
+    import io
+
+    from pypdf import PdfWriter
+
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    izlaz = io.BytesIO()
+    w.write(izlaz)
+    return izlaz.getvalue()
+
+
+def potpisi_pdf(original, ime="Petar Petrović", dopisi_posle=b""):
+    """PDF sa potpisom kakav dodaju programi za potpis: inkrementalno, /ByteRange pokriva ceo fajl osim /Contents.
+    Sadržaj potpisa je lažan — aplikacija ga kriptografski ne proverava."""
+    import io
+    import re
+
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject, TextStringObject
+
+    w = PdfWriter(io.BytesIO(original), incremental=True)
+    v = DictionaryObject({
+        NameObject("/Type"): NameObject("/Sig"), NameObject("/Filter"): NameObject("/Adobe.PPKLite"),
+        NameObject("/SubFilter"): NameObject("/ETSI.CAdES.detached"), NameObject("/Name"): TextStringObject(ime),
+        NameObject("/M"): TextStringObject("D:20261208120000+01'00'"),
+        NameObject("/ByteRange"): ArrayObject([NumberObject(1111111111)] * 4),
+        NameObject("/Contents"): ByteStringObject(b"\x30\x82" + b"\x01" * 62)})
+    polje = DictionaryObject({NameObject("/FT"): NameObject("/Sig"), NameObject("/T"): TextStringObject("Potpis1"),
+                              NameObject("/V"): w._add_object(v), NameObject("/Type"): NameObject("/Annot"),
+                              NameObject("/Subtype"): NameObject("/Widget"),
+                              NameObject("/Rect"): ArrayObject([NumberObject(0)] * 4)})
+    w._root_object[NameObject("/AcroForm")] = DictionaryObject({
+        NameObject("/Fields"): ArrayObject([w._add_object(polje)]), NameObject("/SigFlags"): NumberObject(3)})
+    izlaz = io.BytesIO()
+    w.write(izlaz)
+    data = izlaz.getvalue()
+    sadrzaj = re.search(rb"/Contents\s*<([0-9a-fA-F]+)>", data)
+    a, c = sadrzaj.start(1) - 1, sadrzaj.end(1) + 1
+    mesto = re.search(rb"\[ 1111111111 1111111111 1111111111 1111111111 \]", data)
+    opseg = (b"[ %d %d %d %d ]" % (0, a, c, len(data) - c)).ljust(len(mesto.group(0)))
+    return data[:mesto.start()] + opseg + data[mesto.end():] + dopisi_posle
+
+
+class ProveraPotpisaTests(TestCase):
+    def test_potpis_izmena_i_isti_dokument(self):
+        from arhiva.services.potpis import proveri_pdf
+
+        original = pravi_pdf()
+        provera = proveri_pdf(potpisi_pdf(original), original)
+        self.assertEqual((provera.status, provera.isti_dokument), ("pronadjen", True))
+        self.assertEqual(provera.poslednji.ime, "Petar Petrović")
+        self.assertEqual(provera.poslednji.vreme.isoformat(), "2026-12-08T12:00:00+01:00")
+        self.assertIn("nisu provereni", provera.opis())
+        self.assertEqual(proveri_pdf(potpisi_pdf(original, dopisi_posle=b"\n%izmena\n"), original).status, "izmenjen")
+        drugi = pravi_pdf().replace(b"200", b"300")
+        self.assertFalse(proveri_pdf(potpisi_pdf(drugi), original).isti_dokument)
+        self.assertEqual(proveri_pdf(original, original).potpisi, [])
+        with self.assertRaises(ValidationError):
+            proveri_pdf(b"nije pdf")
+
+
+class PotpisISlanjeTests(RegistarMixin, SkladisteMixin, TestCase):
+    KODOVI = ("arhiva:delovodnik", "arhiva:predmet_detail", "arhiva:potpis_zatrazi", "arhiva:potpis_povuci",
+              "arhiva:otprema", "arhiva:pisarnica")
+
+    def setUp(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        super().setUp()
+        self.korisnik.roles.add(uloga("arhiva-arhivista", *self.KODOVI))
+        self.direktor = get_user_model().objects.create_user("direktor", password="x", first_name="Petar",
+                                                             last_name="Petrović", email="direktor@example.com")
+        self.knjiga = delovodnik.nova_knjiga(godina=2026, probna=True, ko=self.korisnik)
+        self.original = pravi_pdf()
+        self.predmet = self.zavedi(knjiga=self.knjiga, slanje_firma="Grad Čačak", korespondent="",
+                                   glavni_fajl=SimpleUploadedFile("dopis.pdf", self.original))
+        self.dopis = self.predmet.prilozi.get()
+        self.client.force_login(self.korisnik)
+
+    def potpisan(self, sadrzaj=None):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return SimpleUploadedFile("dopis-potpisan.pdf", sadrzaj or potpisi_pdf(self.original))
+
+    def zatrazi(self):
+        return self.client.post(reverse("arhiva:potpis_zatrazi", args=[self.predmet.pk]),
+                                {"prilog": str(self.dopis.pk), "potpisnik": str(self.direktor.pk), "poruka": "Hitno"},
+                                follow=True)
+
+    def test_ceo_tok_potpisa_kroz_ekrane(self):
+        from arhiva.models import ZahtevZaPotpis
+
+        detalj = self.client.get(reverse("arhiva:predmet_detail", args=[self.predmet.pk]))
+        self.assertContains(detalj, "Pošalji na potpis")
+        self.assertContains(self.zatrazi(), "je poslat na potpis: Petar Petrović")
+        self.assertContains(self.zatrazi(), "već čeka potpis")
+        zahtev = ZahtevZaPotpis.objects.get()
+        # drugi korisnik (bez dozvola) ne vidi tuđi zahtev ni fajl
+        drugi = get_user_model().objects.create_user("drugi", password="x")
+        self.client.force_login(drugi)
+        self.assertEqual(self.client.get(reverse("arhiva:potpis_fajl", args=[zahtev.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("arhiva:potpis_vrati", args=[zahtev.pk]),
+                                          {"fajl": self.potpisan()}).status_code, 404)
+        # potpisnik nema nijednu ulogu u Arhivi, a vidi svoje zahteve
+        self.client.force_login(self.direktor)
+        spisak = self.client.get(reverse("arhiva:za_potpisivanje"))
+        self.assertContains(spisak, "dopis.pdf")
+        self.assertContains(spisak, 'download><i class="mdi mdi-download"></i> dopis.pdf')
+        self.assertContains(spisak, '<span class="badge bg-warning text-dark">1</span>')
+        fajl = self.client.get(reverse("arhiva:potpis_fajl", args=[zahtev.pk]))
+        self.assertEqual(b"".join(fajl.streaming_content), self.original)
+        bez_potpisa = self.client.post(reverse("arhiva:potpis_vrati", args=[zahtev.pk]),
+                                       {"fajl": self.potpisan(self.original)}, follow=True)
+        self.assertContains(bez_potpisa, "U fajlu nema elektronskog potpisa")
+        vracen = self.client.post(reverse("arhiva:potpis_vrati", args=[zahtev.pk]), {"fajl": self.potpisan()},
+                                  follow=True)
+        self.assertContains(vracen, "Potpisani dokument je sačuvan uz upis 43-1")
+        zahtev.refresh_from_db()
+        self.assertEqual((zahtev.status, zahtev.provera, zahtev.potpisani_prilog.naziv),
+                         ("potpisan", "pronadjen", "dopis-potpisan.pdf"))
+        self.assertIn("isti dokument", zahtev.provera_opis)
+        self.assertEqual(self.predmet.prilozi.count(), 2)  # original ostaje
+        self.assertTrue(self.predmet.istorija.filter(radnja="potpis", opis__startswith="Potpisan").exists())
+        # arhivar vidi potpisan dokument u detalju i u pregledu knjige
+        self.client.force_login(self.korisnik)
+        self.assertContains(self.client.get(reverse("arhiva:predmet_detail", args=[self.predmet.pk])),
+                            "dopis-potpisan.pdf")
+        pregled = self.client.get(reverse("arhiva:knjiga", args=[self.knjiga.pk]), {"potpis": "potpisan"})
+        self.assertContains(pregled, 'title="Potpisan"')
+        self.assertNotContains(self.client.get(reverse("arhiva:knjiga", args=[self.knjiga.pk]), {"potpis": "ceka"}),
+                               "arhiva-broj\" href")
+
+    def test_odbij_i_povuci(self):
+        from arhiva.models import ZahtevZaPotpis
+        from arhiva.services import potpis
+
+        self.zatrazi()
+        zahtev = ZahtevZaPotpis.objects.get()
+        with self.assertRaises(ValidationError):
+            potpis.odbij(zahtev, ko=self.direktor, razlog=" ")
+        with self.assertRaises(ValidationError):
+            potpis.odbij(zahtev, ko=self.korisnik, razlog="nije moj")  # nije potpisnik
+        potpis.odbij(zahtev, ko=self.direktor, razlog="Pogrešan iznos")
+        with self.assertRaises(ValidationError):
+            potpis.povuci(zahtev, ko=self.korisnik)  # više ne čeka
+        self.zatrazi()
+        novi = ZahtevZaPotpis.objects.get(status="ceka")
+        self.client.post(reverse("arhiva:potpis_povuci", args=[novi.pk]))
+        novi.refresh_from_db()
+        self.assertEqual(novi.status, "povucen")
+        with self.assertRaises(ValidationError):
+            potpis.vrati_potpisan(novi, self.potpisan(), ko=self.direktor)  # povučen se ne vraća
+
+    def test_samo_pdf_na_potpis(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from arhiva.services import potpis, prilozi
+
+        word = prilozi.dodaj(self.predmet, SimpleUploadedFile("dopis.docx", b"PK"), ko=self.korisnik)
+        with self.assertRaises(ValidationError):
+            potpis.zatrazi(self.predmet, prilog=word, potpisnik=self.direktor, ko=self.korisnik)
+
+    def otprema(self, **polja):
+        podaci = {"nacin": "eposta_van", "primalac": "Grad Čačak", "adresa": "pisarnica@cacak.example",
+                  "datum": "2026-12-08", "prilozi": [str(self.dopis.pk)], "naslov": "Dopis", "tekst": "U prilogu."}
+        podaci.update(polja)
+        return self.client.post(reverse("arhiva:otprema", args=[self.predmet.pk]), podaci, follow=True)
+
+    def test_slanje_van_aplikacije_se_belezi(self):
+        from arhiva.models import Korespondent, Otprema
+
+        forma = self.client.get(reverse("arhiva:otprema", args=[self.predmet.pk]))
+        self.assertContains(forma, "još nije uključeno")
+        self.assertContains(forma, 'value="Grad Čačak"')
+        iz_aplikacije = self.otprema(nacin="eposta")
+        self.assertEqual(iz_aplikacije.status_code, 400)
+        self.assertContains(iz_aplikacije, "izaberite „E-pošta van aplikacije”", status_code=400)
+        self.assertContains(self.otprema(adresa="nije-adresa"), "Neispravna e-adresa", status_code=400)
+        odgovor = self.otprema()
+        self.assertContains(odgovor, "E-pošta van aplikacije: Grad Čačak — zabeleženo")
+        o = Otprema.objects.get()
+        self.assertEqual((o.ishod, list(o.prilozi.all()), o.poslao), ("poslato", [self.dopis], self.korisnik))
+        self.assertEqual(Korespondent.objects.get(naziv="Grad Čačak").e_adresa, "pisarnica@cacak.example")
+        self.assertContains(self.client.get(reverse("arhiva:otprema", args=[self.predmet.pk])),
+                            'value="pisarnica@cacak.example"')  # sledeći put iz Adresara
+        self.assertContains(self.otprema(nacin="posta", adresa="Čačak, Župana Stracimira 2"), "Pošta: Grad Čačak")
+        self.assertContains(self.client.get(reverse("arhiva:knjiga", args=[self.knjiga.pk]), {"poslato": "da"}),
+                            'title="Poslato"')
+
+    @override_settings(ARHIVA_SLANJE_EPOSTOM=True, ARHIVA_EMAIL_POSILJALAC="arhiva@ims.example")
+    def test_slanje_epostom_iz_aplikacije(self):
+        from django.core import mail
+
+        from arhiva.models import Otprema
+
+        odgovor = self.otprema(nacin="eposta", adresa="a@cacak.example; b@cacak.example")
+        self.assertContains(odgovor, "E-pošta iz aplikacije: Grad Čačak — zabeleženo")
+        self.assertEqual(len(mail.outbox), 1)
+        poruka = mail.outbox[0]
+        self.assertEqual((poruka.from_email, poruka.to, poruka.subject), ("arhiva@ims.example",
+                                                                           ["a@cacak.example", "b@cacak.example"],
+                                                                           "Dopis"))
+        self.assertEqual(poruka.attachments[0][0], "dopis.pdf")
+        self.assertEqual(self.otprema(nacin="eposta", prilozi=[]).status_code, 400)  # bez fajla
+        with override_settings(EMAIL_BACKEND="arhiva.tests.PokvarenaPosta"):
+            self.assertContains(self.otprema(nacin="eposta"), "Slanje nije uspelo: SMTP ne radi")
+        self.assertEqual(Otprema.objects.filter(ishod="greska").count(), 1)
+        self.assertTrue(self.predmet.istorija.filter(radnja="otprema", opis__startswith="NIJE POSLATO").exists())
+
+    @override_settings(ARHIVA_SLANJE_EPOSTOM=True)
+    def test_obavestenje_potpisniku(self):
+        from django.core import mail
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.zatrazi()
+        self.assertEqual(mail.outbox[0].to, ["direktor@example.com"])
+        self.assertIn("Za potpisivanje", mail.outbox[0].body)
+
+
+class PokvarenaPosta:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def send_messages(self, poruke):
+        raise ConnectionError("SMTP ne radi")

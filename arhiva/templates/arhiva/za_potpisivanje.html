@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% comment %}Za potpisivanje (Kancelarko: Dokumenti za potpisivanje): dokumenti koji čekaju potpis prijavljenog korisnika
+i istorija. Potpis je van aplikacije: preuzmi PDF, potpiši kvalifikovanim potpisom, vrati potpisani PDF.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-draw-pen"></i> Za potpisivanje</h1>
+  <p>Dokumenti koji čekaju vaš potpis · {{ cekaju|length }}</p>
+</div>
+<div class="arhiva-info"><i class="mdi mdi-information"></i> <strong>1.</strong> Preuzmite PDF. <strong>2.</strong> Potpišite ga svojim kvalifikovanim elektronskim potpisom (program uz karticu i čitač, npr. Adobe Acrobat Reader). <strong>3.</strong> Vratite potpisani PDF. Aplikacija proverava da u fajlu ima potpisa i čuva i original i potpisani fajl.</div>
+
+<section class="arhiva-kartica">
+  <header><span>Čekaju potpis</span><span class="arhiva-small">{{ cekaju|length }}</span></header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm mb-0 arhiva-tabela kancelarko-tabela">
+      <thead><tr><th>Broj</th><th>Predmet</th><th>Dokument</th><th>Poslao</th><th>Poruka</th><th>Potpisani PDF</th><th>Bez potpisa</th></tr></thead>
+      <tbody>
+      {% for z in cekaju %}
+        <tr>
+          <td class="arhiva-broj-kol"><span class="arhiva-broj">{{ z.predmet.delovodni_broj }}</span>{% if z.predmet.knjiga.probna %} <span class="arhiva-badge warn">probna</span>{% endif %}</td>
+          <td>{{ z.predmet.naslov }}</td>
+          <td><a href="{% url 'arhiva:potpis_fajl' z.pk %}" download><i class="mdi mdi-download"></i> {{ z.prilog.naziv }}</a></td>
+          <td class="arhiva-small">{{ z.zatrazio.get_full_name|default:z.zatrazio.get_username|default:"—" }}<br>{{ z.zatrazeno_at|date:"d.m.Y. H:i" }}</td>
+          <td>{{ z.poruka }}</td>
+          <td><form method="post" enctype="multipart/form-data" action="{% url 'arhiva:potpis_vrati' z.pk %}" class="arhiva-form">{% csrf_token %}
+            {{ vrati_forma.fajl }}<button class="btn btn-primary btn-sm arhiva-razmak-gore" type="submit"><i class="mdi mdi-upload"></i> Vrati potpisan</button></form></td>
+          <td><form method="post" action="{% url 'arhiva:potpis_odbij' z.pk %}" class="arhiva-form">{% csrf_token %}
+            {{ odbij_forma.razlog }}<button class="btn btn-outline-danger btn-sm arhiva-razmak-gore" type="submit"><i class="mdi mdi-close"></i> Vrati bez potpisa</button></form></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Nema dokumenata koji čekaju vaš potpis.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+
+<section class="arhiva-kartica">
+  <header><span>Istorija</span><span class="arhiva-small">poslednjih 50</span></header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm mb-0 arhiva-tabela">
+      <thead><tr><th>Broj</th><th>Dokument</th><th>Status</th><th>Završeno</th><th>Provera potpisa / razlog</th></tr></thead>
+      <tbody>
+      {% for z in istorija %}
+        <tr>
+          <td class="arhiva-broj">{{ z.predmet.delovodni_broj }}</td>
+          <td>{{ z.prilog.naziv }}{% if z.potpisani_prilog %}<div class="arhiva-small">potpisan: {{ z.potpisani_prilog.naziv }}</div>{% endif %}</td>
+          <td><span class="arhiva-badge {% if z.status == 'potpisan' %}izlazni{% elif z.status == 'odbijen' %}storniran{% else %}muted{% endif %}">{{ z.get_status_display }}</span></td>
+          <td class="text-nowrap arhiva-small">{{ z.zavrseno_at|date:"d.m.Y. H:i" }}</td>
+          <td class="arhiva-small">{% if z.provera_opis %}{{ z.provera_opis|linebreaksbr }}{% else %}{{ z.odgovor }}{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">Nema ranijih zahteva.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+{% endblock %}

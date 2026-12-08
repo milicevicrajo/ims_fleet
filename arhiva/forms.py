@@ -4,7 +4,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from arhiva import oj
-from arhiva.models import Kategorija, Korespondent, Lokacija, Predmet, Smer, Stvaralac, UpisArhivskeKnjige
+from arhiva.models import (Kategorija, Korespondent, Lokacija, Otprema, Predmet, Smer, Stvaralac, UpisArhivskeKnjige,
+                           ZahtevZaPotpis)
 
 DATUM = {"type": "date", "class": "form-control"}
 
@@ -201,6 +202,8 @@ class FilterKnjigeForm(forms.Form):
     oj = forms.CharField(required=False)
     vrsta = forms.ChoiceField(required=False, choices=VRSTE)
     fajl = forms.ChoiceField(required=False, choices=[("", "Svi"), ("da", "Sa fajlom"), ("ne", "Bez fajla")])
+    potpis = forms.ChoiceField(required=False, choices=[("", "Svi"), ("ceka", "Čeka potpis"), ("potpisan", "Potpisan")])
+    poslato = forms.ChoiceField(required=False, choices=[("", "Svi"), ("da", "Poslato"), ("ne", "Nije poslato")])
     po_strani = forms.TypedChoiceField(required=False, coerce=int, empty_value=None,
                                        choices=[(n, n) for n in (10, 25, 50, 100)])
 
@@ -338,3 +341,82 @@ class StvaralacForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for polje in self.fields.values():
             _stil(polje)
+
+
+# ---------------------------------------------------------------- potpisivanje i slanje (K4)
+
+class IzborKorisnika(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        ime = (obj.get_full_name() or "").strip()
+        return f"{ime} ({obj.get_username()})" if ime else obj.get_username()
+
+
+class ZahtevZaPotpisForm(forms.Form):
+    prilog = forms.ChoiceField(label="Fajl za potpis (PDF)", widget=forms.Select(attrs={"class": "form-select"}))
+    potpisnik = IzborKorisnika(queryset=None, label="Potpisnik", empty_label="— izaberite potpisnika —",
+                               widget=forms.Select(attrs={"class": "form-select select2-method"}))
+    poruka = forms.CharField(required=False, max_length=500, label="Poruka potpisniku",
+                             widget=forms.TextInput(attrs={"class": "form-control"}))
+
+    def __init__(self, *args, predmet, **kwargs):
+        from django.contrib.auth import get_user_model
+
+        from arhiva.services.potpis import pdf_fajlovi
+
+        super().__init__(*args, **kwargs)
+        self.pdf = {str(p.pk): p for p in pdf_fajlovi(predmet)}
+        self.fields["prilog"].choices = [(pk, p.naziv) for pk, p in self.pdf.items()]
+        if self.pdf:
+            self.initial.setdefault("prilog", next((pk for pk, p in self.pdf.items() if p.glavni), next(iter(self.pdf))))
+        self.fields["potpisnik"].queryset = (get_user_model().objects.filter(is_active=True)
+                                             .order_by("last_name", "first_name", "username"))
+
+    def clean_prilog(self):
+        return self.pdf[self.cleaned_data["prilog"]]
+
+
+class VratiPotpisanForm(forms.Form):
+    fajl = forms.FileField(label="Potpisani PDF", widget=forms.ClearableFileInput(attrs={"class": "form-control",
+                                                                                       "accept": ".pdf"}))
+
+
+class OdbijPotpisForm(forms.Form):
+    razlog = forms.CharField(label="Razlog", widget=forms.TextInput(attrs={"class": "form-control",
+                                                                         "placeholder": "Zašto dokument nije potpisan"}))
+
+
+class OtpremaForm(forms.Form):
+    nacin = forms.ChoiceField(choices=Otprema.Nacin.choices, label="Način slanja", widget=forms.RadioSelect)
+    primalac = forms.CharField(max_length=255, label="Primalac", widget=forms.TextInput(attrs=FIRMA))
+    adresa = forms.CharField(required=False, max_length=500, label="Adresa",
+                             widget=forms.TextInput(attrs={"class": "form-control",
+                                                           "placeholder": "e-adresa (više njih odvojiti zarezom) ili poštanska adresa"}))
+    datum = forms.DateField(label="Datum slanja", widget=forms.DateInput(attrs=DATUM, format="%Y-%m-%d"))
+    prilozi = forms.ModelMultipleChoiceField(queryset=None, required=False, label="Fajlovi koji se šalju",
+                                             widget=forms.CheckboxSelectMultiple)
+    naslov = forms.CharField(required=False, max_length=300, label="Naslov poruke",
+                             widget=forms.TextInput(attrs={"class": "form-control"}))
+    tekst = forms.CharField(required=False, label="Tekst poruke",
+                            widget=forms.Textarea(attrs={"class": "form-control", "rows": 6}))
+
+    def __init__(self, *args, predmet, **kwargs):
+        from django.conf import settings
+
+        from arhiva.services import otprema
+
+        super().__init__(*args, **kwargs)
+        self.fields["prilozi"].queryset = predmet.prilozi.order_by("pk")
+        self.fields["prilozi"].label_from_instance = lambda p: p.naziv
+        primalac = predmet.slanje_firma or predmet.prijem_firma
+        naslov, tekst = otprema.predlog_poruke(predmet)
+        potpisan = (ZahtevZaPotpis.objects.filter(predmet=predmet, status=ZahtevZaPotpis.Status.POTPISAN)
+                    .order_by("-zavrseno_at").values_list("potpisani_prilog_id", flat=True).first())
+        glavni = predmet.prilozi.filter(glavni=True).values_list("pk", flat=True).first()
+        for kljuc, vrednost in {
+            "nacin": Otprema.Nacin.EPOSTA if settings.ARHIVA_SLANJE_EPOSTOM else Otprema.Nacin.EPOSTA_VAN,
+            "primalac": primalac if not primalac.isdigit() else "",
+            "adresa": otprema.predlog_adrese(primalac),
+            "datum": timezone.localdate(), "naslov": naslov, "tekst": tekst,
+            "prilozi": [pk for pk in (potpisan or glavni,) if pk],
+        }.items():
+            self.initial.setdefault(kljuc, vrednost)

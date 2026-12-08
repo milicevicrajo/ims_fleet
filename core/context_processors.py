@@ -7,6 +7,14 @@ def _knjizenje_gorivo(request):
     return meni(request.user) if request.user.is_authenticated else []
 
 
+def _arhiva_za_potpis(request):
+    if not request.user.is_authenticated:
+        return 0
+    from arhiva.models import ZahtevZaPotpis
+
+    return ZahtevZaPotpis.objects.filter(potpisnik=request.user, status=ZahtevZaPotpis.Status.CEKA).count()
+
+
 def current_app(request):
     from potrazivanja.access import can_view, can_view_all, can_sync
     app = request.session.get("current_app", "fleet")
@@ -89,6 +97,9 @@ def current_app(request):
             code: user_has_role_permission(request.user, f"arhiva:{code}")
             for code in ("delovodnik", "pisarnica", "arhivska_knjiga", "adresar", "kategorije", "lokacije")
         },
+        # Arhiva K4: dokumenti koji čekaju potpis prijavljenog korisnika (broj u meniju), samo dok je otvoren modul.
+        "arhiva_za_potpis": (_arhiva_za_potpis(request) if "arhiva" in (app, getattr(request.resolver_match, "namespace", ""))
+                             else 0),
         # Dokumentacija SM (plan 3.13a): čitanje ima uloga Zaposleni, ostalo urednik.
         "dokumentacija_sm_permissions": {
             code: user_has_role_permission(request.user, f"dokumentacija_sm:{code}")

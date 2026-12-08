@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% comment %}Pošalji: e-pošta iz aplikacije (kada je uključena) ili zabeleška o slanju e-poštom van aplikacije, poštom ili
+lično. E-adresa se predlaže iz Adresara.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-send-outline"></i> Pošalji {{ predmet.delovodni_broj }}</h1>
+  <p>{{ predmet.naslov|truncatechars:90 }} · <a class="text-white" href="{% url 'arhiva:predmet_detail' predmet.pk %}"><i class="mdi mdi-arrow-left"></i> Detalj upisa</a></p>
+</div>
+{% if not slanje_epostom %}<div class="arhiva-info uvoz"><i class="mdi mdi-email-off-outline"></i> Slanje e-poštom iz aplikacije još nije uključeno (nema naloga za slanje). Pošaljite dokument iz svoje pošte i ovde zabeležite slanje („E-pošta van aplikacije”, „Pošta” ili „Lična dostava”).</div>{% endif %}
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+  <section class="arhiva-kartica">
+    <header>Slanje</header>
+    <div>
+      <div class="arhiva-smer">{% for r in forma.nacin %}<label>{{ r.tag }} {{ r.choice_label }}</label>{% endfor %}</div>
+      {% for e in forma.nacin.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      <div class="arhiva-zavedi-grid arhiva-razmak-gore">
+        {% include "arhiva/_polje.html" with polje=forma.primalac klasa="arhiva-pola" obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.datum %}
+        <div></div>
+        {% include "arhiva/_polje.html" with polje=forma.adresa klasa="arhiva-siroko" %}
+        <div class="arhiva-siroko"><label class="form-label">{{ forma.prilozi.label }}</label>
+          {% for c in forma.prilozi %}<div class="form-check">{{ c.tag }} <label class="form-check-label" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% empty %}<div class="arhiva-small">Uz upis nema fajlova.</div>{% endfor %}
+          {% for e in forma.prilozi.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        {% include "arhiva/_polje.html" with polje=forma.naslov klasa="arhiva-siroko" %}
+        {% include "arhiva/_polje.html" with polje=forma.tekst klasa="arhiva-siroko" %}
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore">
+        <button class="btn btn-primary" type="submit"><i class="mdi mdi-send"></i> Pošalji / zabeleži</button>
+        <a class="btn btn-outline-secondary" href="{% url 'arhiva:predmet_detail' predmet.pk %}">Odustani</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% include "arhiva/_adresar_script.html" %}
+{% endblock %}

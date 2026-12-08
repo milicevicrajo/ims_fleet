@@ -249,8 +249,9 @@
     - [5. Uvoz delovodnika iz Kancelarka [P]](#5-uvoz-delovodnika-iz-kancelarka-p)
     - [6. Adresar [P]](#6-adresar-p)
     - [7. Arhivska knjiga [P]](#7-arhivska-knjiga-p)
-    - [8. Šta još ne postoji](#8-šta-još-ne-postoji)
-    - [9. Fajlovi](#9-fajlovi)
+    - [8. Potpisivanje i slanje [P]](#8-potpisivanje-i-slanje-p)
+    - [9. Šta još ne postoji](#9-šta-još-ne-postoji)
+    - [10. Fajlovi](#10-fajlovi)
 - [3.11a. Arhiva — plan implementacije (važeći plan)](#311a-arhiva--plan-implementacije-važeći-plan)
     - [0. Ukratko](#0-ukratko)
     - [1. Pre početka: šta pribaviti i šta odlučiti](#1-pre-početka-šta-pribaviti-i-šta-odlučiti)
@@ -5777,20 +5778,25 @@ Elektronski delovodnik počinje 01.01.2028. (pomereno sa 01.01.2027, revizija pl
 >
 > **Faza K3 (kod 08.12.2026.):** arhivska knjiga po obrascu AK (11 rubrika), lokacije, podaci o stvaraocu, štampa,
 > izvoz u Excel i PDF prepis (odeljak 7). Cilj: prepis za 2026. spreman pre 30.04.2027.
+>
+> **Faza K4 (kod 08.12.2026.):** potpisivanje (preuzmi – potpiši – vrati, provera potpisa) i slanje (e-pošta iz
+> aplikacije kada se uključi, inače zabeleška o slanju) — odeljak 8.
 
 | Ekran | Adresa | Šta radi |
 |---|---|---|
 | **Knjige dokumenata** | `/arhiva/` | Kao u Kancelarku: knjige delovodnika — broj upisa, poslednji i sledeći broj, status (otvorena, zaključena, uvezena iz Kancelarka, probna). Dugmad „Nova knjiga” i „Zavedi”. Stara adresa `?godina=2026` vodi u knjigu te godine. |
 | **Nova knjiga** | `/arhiva/knjige/nova/` | Delovodnik za novu godinu (bez oznake, jedan za godinu) ili **probna knjiga** (oznaka `PROBA`, svoj niz brojeva, upisi bez pravne snage). |
 | **Zavedi dokument** | `/arhiva/pisarnica/` | Kao u Kancelarku: knjiga, Predmet, Datum zavođenja, OJ (registar), Prijem dokumenta/Firma, Slanje dokumenta/Firma (predlozi iz Adresara, nova firma sama ulazi u Adresar), Klasifikaciona oznaka (nije obavezna), glavni fajl i prilozi, napomena. Smer se izvodi iz firmi. Posle upisa forma ostaje otvorena sa istom knjigom i OJ; okvir „Sledeći broj: N” i spisak današnjih upisa. Isti fajl već zaveden pod drugim brojem javlja se kao upozorenje. `?knjiga=<id>` bira knjigu. |
-| **Pregled knjige** | `/arhiva/knjige/<id>/` | Kolone kao u Kancelarku: Broj – Podbroj, Predmet, Datum zavođenja u knjigu dokumenata, Organizaciona jedinica, Prijem dokumenta/Firma, Slanje dokumenta/Firma, Akcije. Okvir „Uključeno je automatsko dodeljivanje brojeva. Sledeći broj: N” (uvezena knjiga: „samo za čitanje”). Filteri: pretraga, datum od–do, OJ, prijem/slanje, sa fajlom/bez fajla; 10/25/50/100 po strani. Uz broj: broj akata (podbrojeva) i spajalica kad upis ima fajl. **Izvoz u Excel** (`?izvoz=xlsx`) ima list, kolone i vrednosti izvoza iz Kancelarka, uz primenjene filtere. **Štampa** (`?izvoz=stampa`, nova kartica, A4 položeno, najviše 3.000 upisa). Dugme „Zavedi dokument u knjigu dokumenata” samo u otvorenoj knjizi. |
-| Detalj upisa | `/arhiva/predmeti/<id>/` | Podaci, fajlovi (PDF se otvara u novoj kartici, ostalo se preuzima), akti sa podbrojevima, istorija (ko, kada, šta); dugmad Izmeni, novi akt (podbroj, uz fajl), dodaj fajlove, storno. U uvezenoj i zaključenoj knjizi samo čitanje. |
+| **Pregled knjige** | `/arhiva/knjige/<id>/` | Kolone kao u Kancelarku: Broj – Podbroj, Predmet, Datum zavođenja u knjigu dokumenata, Organizaciona jedinica, Prijem dokumenta/Firma, Slanje dokumenta/Firma, Akcije. Okvir „Uključeno je automatsko dodeljivanje brojeva. Sledeći broj: N” (uvezena knjiga: „samo za čitanje”). Filteri: pretraga, datum od–do, OJ, prijem/slanje, sa fajlom/bez fajla; 10/25/50/100 po strani. Filteri i za potpis (čeka potpis, potpisan) i slanje (poslato, nije poslato). Uz broj: broj akata (podbrojeva), spajalica kad upis ima fajl, pero (čeka potpis) ili pečat (potpisan) i strelica (poslato). **Izvoz u Excel** (`?izvoz=xlsx`) ima list, kolone i vrednosti izvoza iz Kancelarka, uz primenjene filtere. **Štampa** (`?izvoz=stampa`, nova kartica, A4 položeno, najviše 3.000 upisa). Dugme „Zavedi dokument u knjigu dokumenata” samo u otvorenoj knjizi. |
+| Detalj upisa | `/arhiva/predmeti/<id>/` | Podaci, fajlovi (PDF se otvara u novoj kartici, ostalo se preuzima), akti sa podbrojevima, potpis i slanje (zahtevi za potpis sa ishodom provere, slanja), istorija (ko, kada, šta); dugmad Izmeni, novi akt (podbroj, uz fajl), dodaj fajlove, **Pošalji na potpis**, **Pošalji**, storno. U uvezenoj i zaključenoj knjizi samo čitanje. |
 | Izmena upisa | `/arhiva/predmeti/<id>/izmena/` | Predmet, firme, klasifikaciona oznaka, napomena. **Broj, datum i OJ se ne menjaju** — pogrešni se ispravljaju stornom i novim upisom. Svaka izmena ide u istoriju kao „staro → novo”. |
 | **Adresar** | `/arhiva/adresar/` | Kao u Kancelarku: naziv, mesto, adresa, e-adresa, PIB, napomena, „nudi se pri zavođenju”; broj upisa u delovodniku. Pretraga latinicom i ćirilicom. Nova firma i izmena. Promena naziva ne menja upise (u njima je naziv tekst). |
 | **Lista kategorija** | `/arhiva/kategorije/` | Šifarnik sa rokovima čuvanja, po verziji. Filteri po grupi i vrsti roka. Duplikati su označeni i ne nude se pri izboru. |
 | **Arhivska knjiga** | `/arhiva/arhivska-knjiga/` | Kao u Kancelarku: 11 rubrika obrasca AK. Okvir sa sledećim rednim brojem i rokom prepisa (30.04.). Filteri: pretraga, godina nastanka, status (spremni za izlučivanje, treba poslati arhivu, poslato arhivu, uništeno), nosač; 10/25/50/100 po strani. **Štampaj** (nova kartica), **Izvoz u Excel** i **PDF prepis** (nova kartica) uz primenjene filtere. Odeljak 7. |
 | Novi upis / izmena | `/arhiva/arhivska-knjiga/upis/`, `/arhiva/arhivska-knjiga/<id>/` | Rubrike u tri dela: materijal (2–7, kategorija iz Liste popunjava 5–7), količina i lokacija (8–9, prema nosaču), zapisnik i primedba (10–11). „Sačuvaj i upiši sledeći”. Redni broj se ne menja. |
 | Podešavanja arhivske knjige | `/arhiva/arhivska-knjiga/podesavanja/` | Podaci o stvaraocu (zaglavlje prepisa: naziv, sedište, matični broj, PIB, JBKJS, ovlašćeno i odgovorno lice, nadležni arhiv) i poslednji redni broj ranije knjige. |
+| **Za potpisivanje** | `/arhiva/za-potpisivanje/` | Kao „Dokumenti za potpisivanje” u Kancelarku: dokumenti koji čekaju potpis prijavljenog korisnika — preuzmi PDF, vrati potpisan ili vrati bez potpisa (uz razlog); istorija poslednjih 50. U meniju je broj dokumenata koji čekaju. Odeljak 8. |
+| Pošalji | `/arhiva/predmeti/<id>/posalji/` | Način (e-pošta iz aplikacije, e-pošta van aplikacije, pošta, lična dostava), primalac (predlog: „Slanje dokumenta/Firma”), adresa (e-adresa iz Adresara), datum, fajlovi (predlog: poslednji potpisani, inače glavni), naslov i tekst poruke. Odeljak 8. |
 | **Lokacije** | `/arhiva/lokacije/` | Kao „Fizičke lokacije” u Kancelarku: stablo prostorija → regal → polica → pozicija i uređaji za elektronski materijal; broj upisa po lokaciji. Lokacija se ne briše, isključuje se. |
 
 Dozvole su imena ruta. Postaju stvarne posle `manage.py sync_permission_codes`, a Uprava ih dobija automatski.
@@ -5798,7 +5804,8 @@ Dozvole su imena ruta. Postaju stvarne posle `manage.py sync_permission_codes`, 
 | Ko | Dozvole |
 |---|---|
 | Svi koji pregledaju (obuhvat po registru) | `arhiva:delovodnik` (knjige, pregled knjige, izvoz, štampa), `arhiva:predmet_detail` (detalj i fajlovi upisa), `arhiva:kategorije` |
-| **Samo arhivar** (O-11: delovodnik menja samo arhivska služba) — uloga **„Arhiva – arhivista”** (`arhiva-arhivista`, `arhiva/dozvole.py`), koju `sync_permission_codes` održava sa svim kodovima modula (napravljena u IMS_ERP 08.12.2026.); korisnicima je dodeljuje administrator, uz dodelu cele firme | `arhiva:pisarnica` (Zavedi dokument), `arhiva:predmet_izmena`, `arhiva:akt_add`, `arhiva:prilog_dodaj`, `arhiva:predmet_storniraj`, `arhiva:knjiga_nova`, `arhiva:adresar`, `arhiva:adresar_novi`, `arhiva:adresar_izmena`; arhivska knjiga: `arhiva:arhivska_knjiga` (pregled, štampa, izvoz, prepis), `arhiva:arhivska_knjiga_upis`, `arhiva:arhivska_knjiga_izmena`, `arhiva:arhivska_knjiga_podesavanja`, `arhiva:lokacije`, `arhiva:lokacija_nova`, `arhiva:lokacija_izmena` |
+| **Samo arhivar** (O-11: delovodnik menja samo arhivska služba) — uloga **„Arhiva – arhivista”** (`arhiva-arhivista`, `arhiva/dozvole.py`), koju `sync_permission_codes` održava sa svim kodovima modula (napravljena u IMS_ERP 08.12.2026.); korisnicima je dodeljuje administrator, uz dodelu cele firme | `arhiva:pisarnica` (Zavedi dokument), `arhiva:predmet_izmena`, `arhiva:akt_add`, `arhiva:prilog_dodaj`, `arhiva:predmet_storniraj`, `arhiva:knjiga_nova`, `arhiva:adresar`, `arhiva:adresar_novi`, `arhiva:adresar_izmena`; arhivska knjiga: `arhiva:arhivska_knjiga` (pregled, štampa, izvoz, prepis), `arhiva:arhivska_knjiga_upis`, `arhiva:arhivska_knjiga_izmena`, `arhiva:arhivska_knjiga_podesavanja`, `arhiva:lokacije`, `arhiva:lokacija_nova`, `arhiva:lokacija_izmena`; potpis i slanje: `arhiva:potpis_zatrazi`, `arhiva:potpis_povuci`, `arhiva:otprema` |
+| **Potpisnik** (bilo koji prijavljeni korisnik kome je dokument poslat na potpis) | uloga nije potrebna: `arhiva:za_potpisivanje`, `arhiva:potpis_fajl`, `arhiva:potpis_vrati` i `arhiva:potpis_odbij` traže samo prijavu, a korisnik vidi i menja samo zahteve u kojima je on potpisnik (fajl vidi i ko vidi upis) |
 
 Rute `arhiva:knjiga` i `arhiva:prilog` traže `arhiva:delovodnik` odnosno `arhiva:predmet_detail`, a predlozi iz
 Adresara (`arhiva:adresar_predlozi`) `arhiva:pisarnica` ili `arhiva:predmet_izmena` — njih ne treba dodeljivati.
@@ -5916,25 +5923,45 @@ sada upisuje samo poslednji raniji broj, a raniji upisi se po potrebi prepisuju 
 podsetnik `podsetnik_arhivske_knjige` (01.03. i 15.04.) — zamenjuje ga okvir sa rokom na ekranu; veza sa arhivskim
 jedinicama i predmetima (faza 6).
 
-### 8. Šta još ne postoji
+### 8. Potpisivanje i slanje [P]
 
-Potpisivanje i slanje (K4), spajanje istih firmi u Adresaru, štampa prijemnog štambilja,
+Faza K4, prvi korak iz plana (odeljak 1.00, odluka 4): **preuzmi – potpiši – vrati**. Modeli `ZahtevZaPotpis` i
+`Otprema`; servisi `arhiva/services/potpis.py` i `arhiva/services/otprema.py`.
+
+| Pravilo | Kako radi |
+|---|---|
+| Na potpis | Arhivar u detalju upisa bira PDF iz fajlova upisa i potpisnika (bilo koji aktivan korisnik), uz poruku. Isti fajl ne može dvaput da čeka istog potpisnika. Samo u otvorenoj knjizi i za upis koji nije storniran. Zahtev koji čeka arhivar može da povuče. |
+| Potpis | Potpisnik u „Za potpisivanje” preuzme PDF, potpiše ga svojim kvalifikovanim potpisom **van aplikacije** (program uz karticu i čitač) i vrati potpisani PDF. Ili ga vrati bez potpisa, uz razlog. Potpisani fajl postaje novi fajl upisa (uz isti akt); **original ostaje**. |
+| Provera potpisa | Fajl bez potpisa se ne prima. Aplikacija čita potpise iz PDF-a: ko je potpisao i kada, da li je fajl menjan posle poslednjeg potpisa (`/ByteRange` pokriva ceo fajl) i da li je potpisan isti dokument (potpisani PDF počinje bajtovima poslatog). Ishod i detalji se čuvaju uz zahtev i u istoriji. Fajl menjan posle potpisa ili drugi dokument prima se uz upozorenje. **Kriptografska ispravnost potpisa i važenje sertifikata se ne proveravaju** — za to treba biblioteka (npr. pyHanko) i spisak sertifikacionih tela; to je naredni korak. |
+| Slanje e-poštom | Iz aplikacije, sa izabranim fajlovima (najviše `ARHIVA_MAX_EPOSTA`, 20 MB), na jednu ili više e-adresa. **Isključeno** dok se ne podesi nalog za slanje (`EMAIL_*`, saglasnost Uprave): uključuje se sa `ARHIVA_SLANJE_EPOSTOM=1`, pošiljalac je `ARHIVA_EMAIL_POSILJALAC` (inače `DEFAULT_FROM_EMAIL`). Neuspelo slanje se beleži sa greškom („Nije poslato”) i vidi u detalju i istoriji. Kada je uključeno, potpisnik dobija i e-poštu da dokument čeka potpis. |
+| Ostali načini | E-pošta van aplikacije, pošta i lična dostava se samo beleže: primalac, adresa, datum, fajlovi, ko. Povratnica (P-3) ostaje na papiru. |
+| Adresar | E-adresa se predlaže iz Adresara po nazivu primaoca; posle slanja e-poštom upisuje se firmi koja je nema. |
+| Istorija | Poslato na potpis, potpisan (sa ishodom provere), vraćen bez potpisa, povučen, slanje (i neuspelo) — ko i kada. |
+
+**Otvoreno:** e-Poštar sa dokazom o prijemu i da li je potpis u Kancelarku kvalifikovan (K-1, K-2); odobravanje pre
+potpisa („Dokumenti za odobravanje”, K-1); potpis jednim klikom (udaljeni kvalifikovani potpis, plan 5.2).
+
+### 9. Šta još ne postoji
+
+Spajanje istih firmi u Adresaru, štampa prijemnog štambilja,
 dostavne knjige i potvrda prijema, Moji predmeti, završetak predmeta sa obaveznom
-kategorijom, otprema (P-3), veze sa dokumentima drugih modula, prelazak brojača zahteva iz Kadrova na arhivu,
+kategorijom, povratnica (P-3), veze sa dokumentima drugih modula, prelazak brojača zahteva iz Kadrova na arhivu,
 elektronska overa, izlučivanje i ekran za zaključenje knjige. Redosled je u planu (odeljak 1.00, faze K1–K4).
 
 ---
 
-### 9. Fajlovi
+### 10. Fajlovi
 
 | Šta | Gde |
 |---|---|
-| Modeli | `arhiva/models.py`: `VerzijaListe`, `GrupaKategorija`, `Kategorija`, `EvidencionaKnjiga`, `BrojacKnjige`, `Predmet`, `Akt`, `Korespondent`, `Prilog`, `IstorijaUpisa`, `Lokacija`, `Stvaralac`, `BrojacArhivskeKnjige`, `UpisArhivskeKnjige` (tabele `arhiva_*`) |
+| Modeli | `arhiva/models.py`: `VerzijaListe`, `GrupaKategorija`, `Kategorija`, `EvidencionaKnjiga`, `BrojacKnjige`, `Predmet`, `Akt`, `Korespondent`, `Prilog`, `IstorijaUpisa`, `Lokacija`, `Stvaralac`, `BrojacArhivskeKnjige`, `UpisArhivskeKnjige`, `ZahtevZaPotpis`, `Otprema` (tabele `arhiva_*`) |
 | Broj, podbroj, storno, zaključenje | `arhiva/services/delovodnik.py` |
 | Uvoz iz Kancelarka i izvoz u istom obliku | `arhiva/services/kancelarko.py`, komanda `import_delovodnik_kancelarko` |
 | Fajlovi upisa (provera, snimanje, isti fajl) | `arhiva/services/prilozi.py`; model `Prilog`, skladište `SkladisteArhive` |
 | Adresar | `arhiva/services/adresar.py`, komanda `popuni_adresar` |
 | Arhivska knjiga: broj, pravila papir/el., rubrike, filteri, Excel i PDF prepis | `arhiva/services/arhivska_knjiga.py` |
+| Potpisivanje i provera potpisa | `arhiva/services/potpis.py` |
+| Slanje (e-pošta, zabeleška) | `arhiva/services/otprema.py` |
 | Pretraga nezavisna od pisma | `arhiva/pretraga.py` |
 | Lista: čitanje, provera, uvoz, izveštaj | `arhiva/services/lista.py`, komanda `import_lista_kategorija` |
 | Obuhvat | `arhiva/access.py` |
@@ -6163,7 +6190,7 @@ Fajlova u izvozu nema. Ako se u Kancelarku ipak prilažu, preuzimaju se posebno 
 | K1 | Izmene modela, uvoz 2025. i 2026., Knjige dokumenata i Pregled knjige (samo čitanje), izvoz u Excel | izvoz iz aplikacije je isti kao izvoz iz Kancelarka — **gotovo 08.12.2026.: 2025. i 2026. uvezeni u IMS_ERP, izvoz isti kao iz Kancelarka** (3.11, odeljak 5) |
 | K2 | Zavođenje: Zavedi dokument, Adresar, fajlovi, štampa, podbroj, storno, prava (O-11) | probni rad na probnoj knjizi — **kod gotov 08.12.2026.** (3.11, odeljci 1, 2 i 6); probni rad čeka |
 | K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. — **kod gotov 08.12.2026.** (3.11, odeljak 7): 11 rubrika, lokacije, stvaralac, štampa, Excel, PDF prepis; uvoz ranijih upisa čeka K-6 |
-| K4 | Potpisivanje i slanje | probni rad sa potpisnikom |
+| K4 | Potpisivanje i slanje | probni rad sa potpisnikom — **kod gotov 08.12.2026.** (3.11, odeljak 8): preuzmi – potpiši – vrati sa proverom potpisa (bez kriptografske), slanje e-poštom (isključeno do naloga) i zabeleška o slanju |
 | Prelazak | poslednji uvoz tekuće godine iz Kancelarka, zatim zavođenje u aplikaciji od sledećeg broja | služba zavodi samo u aplikaciji |
 
 **Zašto prelazak ne mora da čeka 01.01.2028.:** odluka 2 iz 1.0 pomerila je delovodnik da se knjiga ne bi delila

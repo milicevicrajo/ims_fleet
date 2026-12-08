@@ -386,7 +386,7 @@ class Prilog(models.Model):
 # ---------------------------------------------------------------- istorija upisa
 
 class IstorijaUpisa(models.Model):
-    """Ko je, kada i šta uradio sa upisom (zavođenje, izmena, podbroj, prilog, storno)."""
+    """Ko je, kada i šta uradio sa upisom (zavođenje, izmena, podbroj, prilog, storno, potpis, slanje)."""
 
     class Radnja(models.TextChoices):
         ZAVEDEN = "zaveden", "Zaveden"
@@ -394,6 +394,8 @@ class IstorijaUpisa(models.Model):
         PODBROJ = "podbroj", "Podbroj"
         PRILOG = "prilog", "Prilog"
         STORNO = "storno", "Storno"
+        POTPIS = "potpis", "Potpis"
+        OTPREMA = "otprema", "Slanje"
 
     predmet = models.ForeignKey(Predmet, on_delete=models.CASCADE, related_name="istorija")
     radnja = models.CharField(max_length=12, choices=Radnja.choices)
@@ -594,3 +596,89 @@ class UpisArhivskeKnjige(models.Model):
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"pretraga"})
         super().save(*args, **kwargs)
+
+
+# ---------------------------------------------------------------- potpisivanje i slanje (K4)
+
+class ZahtevZaPotpis(models.Model):
+    """PDF iz upisa poslat potpisniku. Potpisnik ga preuzme, potpiše kvalifikovanim potpisom van aplikacije i vrati;
+    potpisani fajl postaje novi prilog upisa, a original ostaje (plan 1.00, K4; servis `services.potpis`)."""
+
+    class Status(models.TextChoices):
+        CEKA = "ceka", "Čeka potpis"
+        POTPISAN = "potpisan", "Potpisan"
+        ODBIJEN = "odbijen", "Vraćen bez potpisa"
+        POVUCEN = "povucen", "Povučen"
+
+    class Provera(models.TextChoices):
+        PRONADJEN = "pronadjen", "Potpis pronađen, fajl nije menjan posle potpisa"
+        IZMENJEN = "izmenjen", "Fajl je menjan posle poslednjeg potpisa"
+
+    predmet = models.ForeignKey(Predmet, on_delete=models.PROTECT, related_name="zahtevi_za_potpis")
+    prilog = models.ForeignKey(Prilog, on_delete=models.PROTECT, related_name="zahtevi_za_potpis",
+                               verbose_name="Fajl za potpis")
+    potpisnik = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                  related_name="arhiva_zahtevi_za_potpis", verbose_name="Potpisnik")
+    poruka = models.CharField(max_length=500, blank=True, default="", verbose_name="Poruka potpisniku")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CEKA, db_index=True)
+    zatrazio = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="+")
+    zatrazeno_at = models.DateTimeField(auto_now_add=True)
+    potpisani_prilog = models.ForeignKey(Prilog, null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                                         verbose_name="Potpisani fajl")
+    provera = models.CharField(max_length=12, choices=Provera.choices, blank=True, default="",
+                               verbose_name="Ishod provere potpisa")
+    provera_opis = models.TextField(blank=True, default="", verbose_name="Provera potpisa (detalji)")
+    odgovor = models.TextField(blank=True, default="", verbose_name="Razlog vraćanja / povlačenja")
+    zavrseno_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "arhiva_zahtev_za_potpis"
+        ordering = ["-zatrazeno_at", "-pk"]
+        verbose_name = "Zahtev za potpis"
+        verbose_name_plural = "Zahtevi za potpis"
+
+    def __str__(self):
+        return f"{self.predmet.delovodni_broj} · {self.prilog.naziv} → {self.potpisnik}"
+
+    @property
+    def ceka(self):
+        return self.status == self.Status.CEKA
+
+
+class Otprema(models.Model):
+    """Slanje dokumenta iz upisa: e-poštom iz aplikacije, ili zabeleška o slanju e-poštom van aplikacije, poštom ili
+    lično (servis `services.otprema`)."""
+
+    class Nacin(models.TextChoices):
+        EPOSTA = "eposta", "E-pošta iz aplikacije"
+        EPOSTA_VAN = "eposta_van", "E-pošta van aplikacije"
+        POSTA = "posta", "Pošta"
+        LICNO = "licno", "Lična dostava"
+
+    class Ishod(models.TextChoices):
+        POSLATO = "poslato", "Poslato"
+        GRESKA = "greska", "Nije poslato"
+
+    predmet = models.ForeignKey(Predmet, on_delete=models.PROTECT, related_name="otpreme")
+    nacin = models.CharField(max_length=12, choices=Nacin.choices, verbose_name="Način slanja")
+    primalac = models.CharField(max_length=255, verbose_name="Primalac")
+    adresa = models.CharField(max_length=500, blank=True, default="", verbose_name="Adresa (e-adresa ili poštanska)")
+    datum = models.DateField(verbose_name="Datum slanja")
+    naslov = models.CharField(max_length=300, blank=True, default="", verbose_name="Naslov poruke")
+    tekst = models.TextField(blank=True, default="", verbose_name="Tekst poruke")
+    prilozi = models.ManyToManyField(Prilog, blank=True, related_name="otpreme", verbose_name="Poslati fajlovi")
+    ishod = models.CharField(max_length=10, choices=Ishod.choices, default=Ishod.POSLATO, db_index=True)
+    greska = models.TextField(blank=True, default="", verbose_name="Greška pri slanju")
+    poslao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="+")
+    poslato_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "arhiva_otprema"
+        ordering = ["-poslato_at", "-pk"]
+        verbose_name = "Slanje"
+        verbose_name_plural = "Slanja"
+
+    def __str__(self):
+        return f"{self.predmet.delovodni_broj} → {self.primalac} ({self.get_nacin_display()})"
