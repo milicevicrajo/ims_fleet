@@ -47,6 +47,33 @@
                 <i class="mdi mdi-file-document"></i><span class="app-label">Menice</span>
               </a>
             </section>
+            <section class="ims-module-group" aria-labelledby="ims-group-dokumenti">
+              <h2 id="ims-group-dokumenti">Pravni poslovi i dokumentacija</h2>
+              <a class="nav-link {% if current_app == 'pravna' %}active{% endif %}"
+                 href="{% url 'switch_app' 'pravna' %}?next={% url 'pravna:cases_list' case_type='tuzeni' %}"
+                 title="Pravna služba">
+                <i class="mdi mdi-gavel"></i><span class="app-label">Pravna služba</span>
+              </a>
+              <a class="nav-link {% if current_app == 'ugovori' %}active{% endif %}"
+                 href="{% url 'switch_app' 'ugovori' %}?next={% url 'ugovori:contract_list' %}"
+                 title="Ugovori">
+                <i class="mdi mdi-file-document-multiple"></i><span class="app-label">Ugovori</span>
+              </a>
+              {% if dokumentacija_sm_permissions.spisak %}
+              <a class="nav-link {% if current_app == 'dokumentacija_sm' %}active{% endif %}"
+                 href="{% url 'switch_app' 'dokumentacija_sm' %}?next={% url 'dokumentacija_sm:spisak' %}"
+                 title="Dokumentacija sistema menadžmenta">
+                <i class="mdi mdi-file-certificate-outline"></i><span class="app-label">Dokumentacija SM</span>
+              </a>
+              {% endif %}
+              {% if arhiva_permissions.delovodnik %}
+              <a class="nav-link {% if current_app == 'arhiva' %}active{% endif %}"
+                 href="{% url 'switch_app' 'arhiva' %}?next={% url 'arhiva:delovodnik' %}"
+                 title="Arhiva — pisarnica i delovodnik">
+                <i class="mdi mdi-archive"></i><span class="app-label">Arhiva</span>
+              </a>
+              {% endif %}
+            </section>
             <section class="ims-module-group" aria-labelledby="ims-group-ljudi">
               <h2 id="ims-group-ljudi">Ljudi i organizacija</h2>
               <a class="nav-link {% if current_app == 'kadrovi' %}active{% endif %}"
@@ -85,33 +112,6 @@
                 <i class="mdi mdi-cellphone"></i><span class="app-label">Mobilna telefonija</span>
               </a>
             </section>
-            <section class="ims-module-group" aria-labelledby="ims-group-dokumenti">
-              <h2 id="ims-group-dokumenti">Pravni poslovi i dokumentacija</h2>
-              <a class="nav-link {% if current_app == 'pravna' %}active{% endif %}"
-                 href="{% url 'switch_app' 'pravna' %}?next={% url 'pravna:cases_list' case_type='tuzeni' %}"
-                 title="Pravna služba">
-                <i class="mdi mdi-gavel"></i><span class="app-label">Pravna služba</span>
-              </a>
-              <a class="nav-link {% if current_app == 'ugovori' %}active{% endif %}"
-                 href="{% url 'switch_app' 'ugovori' %}?next={% url 'ugovori:contract_list' %}"
-                 title="Ugovori">
-                <i class="mdi mdi-file-document-multiple"></i><span class="app-label">Ugovori</span>
-              </a>
-              {% if dokumentacija_sm_permissions.spisak %}
-              <a class="nav-link {% if current_app == 'dokumentacija_sm' %}active{% endif %}"
-                 href="{% url 'switch_app' 'dokumentacija_sm' %}?next={% url 'dokumentacija_sm:spisak' %}"
-                 title="Dokumentacija sistema menadžmenta">
-                <i class="mdi mdi-file-certificate-outline"></i><span class="app-label">Dokumentacija SM</span>
-              </a>
-              {% endif %}
-              {% if arhiva_permissions.delovodnik %}
-              <a class="nav-link {% if current_app == 'arhiva' %}active{% endif %}"
-                 href="{% url 'switch_app' 'arhiva' %}?next={% url 'arhiva:delovodnik' %}"
-                 title="Arhiva — pisarnica i delovodnik">
-                <i class="mdi mdi-archive"></i><span class="app-label">Arhiva</span>
-              </a>
-              {% endif %}
-            </section>
           </div>
           <div class="ims-module-shortcuts">
             <a class="nav-link {% if current_app == 'pocetna' %}active{% endif %}" href="{% url 'pocetna' %}" title="Početna — izbor modula">
@@ -143,4 +143,4 @@
     </div>
   </nav>
 </header>
-<script src="{% static 'fleet/js/ims-header.js' %}?v=20261004-2" defer></script>
+<script src="{% static 'fleet/js/ims-header.js' %}?v=20261207-1" defer></script>
