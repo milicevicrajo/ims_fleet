@@ -1,7 +1,7 @@
 """Uvoz Liste kategorija sa rokovima čuvanja i izveštaj spornih stavki za arhivistu.
 
-    manage.py import_lista_kategorija "Lista-kategorija 10.03.2023.docx" --izvestaj sporne.xlsx --samo-izvestaj
-    manage.py import_lista_kategorija lista-ociscena.xlsx --naziv "Lista 2023" --datum 2023-03-10 --aktivna
+    manage.py import_lista_kategorija "Lista-kategorija 10.03.2023.docx" --izvestaj sporne.xlsx --samo-izvestaj   # doneta 10.03.2022, ime fajla greši
+    manage.py import_lista_kategorija lista-ociscena.xlsx --naziv "Lista kategorija od 10.03.2022." --datum 2022-03-10 --aktivna
 
 Bez --samo-izvestaj pravi novu verziju Liste u bazi (stare verzije se ne menjaju).
 """

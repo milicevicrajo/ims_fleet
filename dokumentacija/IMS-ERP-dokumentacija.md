@@ -5860,9 +5860,10 @@ Uvoz: `manage.py import_lista_kategorija <fajl>` (`arhiva/services/lista.py`).
 | Ulaz | Word `.docx` (tabela: redni broj, klasifikaciona oznaka, kategorija, rok) ili Excel sa istim kolonama, npr. očišćena lista od arhiviste. Stari `.doc` se prvo sačuva kao `.docx`. Red bez rednog broja je **grupa** i nosi klasifikacionu oznaku. |
 | Rok | „Trajno", „Trajno operativno", „N godina", i „N godina" uz događaj od kog rok teče (prestanak važenja, istek zakupa, okončanje postupka…). Rok koji ne može da se izračuna (npr. „70 godina osim Trajno kod istaknutih ličnosti") dobija „određuje se pojedinačno". |
 | Verzije | Svaki uvoz pravi novu verziju. Stare se ne menjaju. Aktivna (`--aktivna`) je samo jedna i samo se ona nudi pri zavođenju. |
-| Duplikati | Ista stavka u istoj grupi sa istim rokom označava se kao duplikat prve i ne nudi se pri izboru. Ista stavka sa različitim rokom se ne označava, nego ide arhivisti na odluku. |
+| Duplikati | Ista stavka u istoj grupi sa istim rokom označava se kao duplikat prve i ne nudi se pri izboru. Ista stavka sa različitim rokom se ne označava, nego ide arhivisti na odluku. „Ista” znači: nazivi se poklapaju bar 97 %, a reči po kojima se razlikuju i same liče („sistemskog” / „sistematskog”). „… iz oblasti BZR” i „… iz oblasti ZOP” nisu iste stavke (ispravljeno 08.12.2026: stavka 415 je bila pogrešno sakrivena kao duplikat stavke 400). |
 | Izveštaj | `--izvestaj sporne.xlsx` (uz `--samo-izvestaj` bez upisa u bazu). List „Sporne stavke" je poređan po važnosti: isti naziv sa različitim rokom; isti dokument sa različitim rokom (ulazni/izlazni računi 10 i 5 godina); duplikati; neobična klasifikaciona oznaka (426); nejasan rok; rok koji teče od događaja; „trajno operativno"; isti naziv u više grupa; pravopis roka. List „Sve kategorije" prikazuje kako je pročitana svaka stavka. |
-| Nalaz za Listu od 10.03.2023. | 454 kategorije u 23 grupe, **33 sporne stavke**. Izveštaj je predat arhivskoj službi (`aRhiva-docs/Lista kategorija - sporne stavke za odluku.xlsx`). |
+| Važeća Lista | Doneta **10.03.2022.** (pečat na prvoj strani overenog PDF-a; „2023” u imenu fajla `Lista-kategorija 10.03.2023.docx` je greška). Saglasnost Državnog arhiva Srbije **br. 02-375/2 od 18.03.2022.** (pečat na poslednjoj strani); po čl. 4 važi od dana saglasnosti. 454 kategorije u 23 grupe, 33 sporne stavke (izveštaj: `aRhiva-docs/Lista kategorija - sporne stavke za odluku.xlsx`). **Uvezena u IMS_ERP 08.12.2026.** kao aktivna verzija „Lista kategorija od 10.03.2022.”, sa brojem i datumom saglasnosti (rubrika 7 arhivske knjige). |
+| Nova Lista (nacrt) | Pripremljena 08.12.2026. za novu saglasnost (plan, O-30), u `aRhiva-docs/`: radna verzija (žuto — predlog za odluku, zeleno — nova kategorija), verzija za slanje i `Lista kategorija - pregled izmena 2026.xlsx` (svaka izmena sa obrazloženjem i preslikavanje starih rednih brojeva u nove). 429 stavki: spojeni duplikati i prelomljeni redovi, ispravke kucanja i pravopisa roka (tehničke); jedan rok za ulazne i izlazne račune — 10 godina, uz e-fakture (Zakon o PDV čl. 47, Zakon o elektronskom fakturisanju čl. 15 st. 2) i drugi protivrečni rokovi (za odluku); četiri kategorije za elektronsko poslovanje (elektronski delovodnik, akt o elektronskim dokumentima, zapisnici o digitalizaciji, dnevnik radnji i metapodaci). Struktura i klasifikacione oznake su ostale kao u odobrenoj Listi. Nacrt se pravi skriptama `nova_lista.py` i `napravi_docx.js` iz iste fascikle; posle odluke arhivske službe ponovo se pravi verzija za slanje. Obe verzije se uvoze istom komandom. |
 
 ---
 
@@ -6000,7 +6001,7 @@ koje su uklonjene 11.10.2026. (ostaju u git istoriji).
 |---|---|
 | `IU 03 Kancelarijsko i arhivsko poslovanje i2.doc` | Postupak pisarnice i evidencione knjige (Prilozi 1–5) |
 | **Pravilnik o načinu evidentiranja, klasifikovanja, arhiviranja i čuvanja arhivske građe i dokumentarnog materijala** (br. 20-16153 od 07.12.2021, prečišćen tekst sa izmenom od 24.02.2023) | **Važeći interni akt** — pravila pisarnice, delovodnika, arhive, izlučivanja i predaje (odeljak 4.5). Zamenio je Pravilnik o kancelarijskom i arhivskom poslovanju iz decembra 2005, na koji se IU 03 još poziva. |
-| `Lista-kategorija 10.03.2023.doc` (+ overeni PDF) | 454 kategorije sa klasifikacionom oznakom i rokom čuvanja — šifarnik modula |
+| `Lista-kategorija 10.03.2023.doc` (+ overeni PDF) | 454 kategorije sa klasifikacionom oznakom i rokom čuvanja — šifarnik modula. Doneta je **10.03.2022.** („2023” u imenu fajla je greška), saglasnost Državnog arhiva Srbije br. 02-375/2 od 18.03.2022. Uvezena 08.12.2026. |
 | `Delovodnik 2024.xlsx` | 15.056 upisa, 27 kolona — **primer** kako se delovodnik stvarno vodi (nije izvoz iz programa; programa za delovodnik nema) |
 | Program **Kancelarko** (Paragraf), dopuna 11.10.2026. | Danas se u njemu priprema ono što se do 30. aprila potpisuje i šalje Državnom arhivu. **Aplikacija treba da ga zameni u potpunosti** (O-31). |
 | Mejl o toku (Olivera) | Ceo tok u 14 koraka i 3 segmenta — okvir plana |
@@ -6235,9 +6236,9 @@ usred godine. Uz uvoz tekuće godine knjiga se ne deli — aplikacija nastavlja 
   (provereno 26.11.2026.). Probni rad nije počeo.
 - Prošli su rokovi 31.10. (A, B, D; ponude za pečat i žig; skladište) i 15.11. (C, E; nacrt izmene pravilnika; uvoz
   Liste). Rokovi 30.11. (rešenja iz tačke 12b, ovlašćeni arhivar U5, ugovor za pečat) neće biti ispunjeni.
-- Izvorni fajlovi iz fascikle `aRhiva-docs` (Lista kategorija od 10.03.2023, IU 03, `Delovodnik 2024.xlsx`, izveštaj o
-  spornim stavkama) više nisu na radnom računaru. U `podaci/dokumenti/arhiva/` su samo dva pravilnika i dve
-  prezentacije. Listu treba pribaviti ponovo.
+- Izvorni fajlovi iz fascikle `aRhiva-docs` (Lista kategorija, overeni PDF, izveštaj o spornim stavkama) ponovo su
+  pronađeni 08.12.2026. u `Desktop/Docs/aRhiva-docs/`. Lista je uvezena u IMS_ERP sa saglasnošću (B1 rešeno: br.
+  02-375/2 od 18.03.2022, pročitano sa pečata na overenom PDF-u).
 - **U arhivskoj službi rade Fedota i Miloš** (podatak od 26.11.2026.); njima idu pitanja A1–A8 i B1. Da li baš oni
   rade u Kancelarku i ko je poslao prepis za 2025. — potvrditi sa njima. Arhivska knjiga se vodi **u papirnim
   knjigama i u Kancelarku**; moguće je da Kancelarko služi samo za slanje prepisa (nepotvrđeno). Ako su raniji upisi
@@ -6267,9 +6268,9 @@ usred godine. Uz uvoz tekuće godine knjiga se ne deli — aplikacija nastavlja 
 |---|---|---|---|---|
 | 1 | Poslati pitanja A1–A8 i B1 Fedoti i Milošu (arhivska služba); potvrditi da oni rade u Kancelarku, na kom računaru i šta je plaćeno (specifikacije faktura Paragraf Lex) | IT | 02.12.2026. | — |
 | 2 | Uvid u Kancelarko: izvoz cele arhivske knjige, snimci ekrana, primerak prepisa poslatog 2026. za 2025. sa propratnim dopisom, poslednji redni broj, kojim putem se šalje i ko potpisuje (A1–A5) | IT sa arhivskom službom | 09.12.2026. | 1 |
-| 3 | Lista kategorija od 10.03.2023. (`.doc` i overeni PDF) i **broj i datum saglasnosti** Državnog arhiva (B1) | Arhivska služba | 09.12.2026. | — |
+| 3 | ~~Lista kategorija i **broj i datum saglasnosti** Državnog arhiva (B1)~~ — **rešeno 08.12.2026.:** Lista od 10.03.2022, saglasnost br. 02-375/2 od 18.03.2022. | — | ✔ | — |
 | 4 | Pitanje Državnom arhivu: da li prepis za 2026. ide preko eArhiv-a, u kom formatu, kako se dobija pristup i da li se učitava Lista (O-17, A6). Ovlašćenog arhivara određuje direktor (U5). | Arhivska služba, direktor | upit 11.12.2026; pristup 31.01.2027. | 2 |
-| 5 | Uvoz Liste u šifarnik, **cele, kako je odobrena**. Sporne stavke B2–B9 ne zadržavaju arhivsku knjigu: arhivar bira stavku pri upisu, a „preporučene” stavke trebaju tek delovodniku. | IT | 16.12.2026. | 3 |
+| 5 | ~~Uvoz Liste u šifarnik, **cele, kako je odobrena**~~ — **urađeno 08.12.2026.** (aktivna verzija, 454 kategorije, 14 duplikata se ne nudi). Sporne stavke B2–B9 ne zadržavaju arhivsku knjigu: arhivar bira stavku pri upisu, a „preporučene” stavke trebaju tek delovodniku. Nacrt nove Liste za novu saglasnost — O-30. | IT | ✔ | 3 |
 | 6 | Faza 6a u aplikaciji: `UpisArhivskeKnjige`, `Stvaralac`, ručni unos, **uvoz ranijih upisa**, izvoz po obrascu AK (Excel i PDF) | IT | 31.01.2027. | 2, 5 |
 | 7 | Format za eArhiv, ako ga Državni arhiv traži | IT | 28.02.2027. | 4 |
 | 8 | Upis materijala nastalog u 2026: papirni upisuje arhivar; za elektronski IT daje broj dokumenata i MB po kategoriji (SEF fakture, dokumenti iz aplikacije) | Arhivar, IT | 15.03.2027. | 6 |
@@ -7246,7 +7247,7 @@ Rokovi i nosioci su u odeljku 1.
 | O-28 | **El. otisak prijemnog štambilja** (dodato 07.10.2026.): zaseban sloj (anotacija van overenog sadržaja), poseban overen fajl ili samo metapodatak? U sadržaj skena se ne ugrađuje (4.6 A4 izmenjeno; ZEDEIUP čl. 61). | Istovetnost skena sa papirnim originalom i integritet overenog dokumenta | 5 |
 | O-29 | **Količina u arhivskoj knjizi** (dodato 07.10.2026.): obrazac AK traži broj jedinica (fascikla, kutija, registrator), a za el. materijal format i MB; interni pravilnik čl. 44 traži dužne metre. Predlog: AK po obrascu, dužni metri samo dodatno za prepis i izlučivanje; pravilnik uskladiti uz O-24. | Polja faze 6a i izgled prepisa | 6a |
 | O-31 | **Kancelarko** (dodato 11.10.2026.): šta tačno radi u njemu arhivska služba (arhivska knjiga, prepis, Lista, delovodnik?), šta se šalje Državnom arhivu do 30.04, kojim putem, ko i čime potpisuje, do kada važi licenca, može li se izvesti arhivska knjiga i koji je poslednji redni broj. Pitanja A1–A7. Cilj: aplikacija ga zamenjuje u potpunosti. | Faza 6a mora da proizvede isto; redni broj arhivske knjige se nastavlja | **odmah** (faza 6a) |
-| O-30 | **Nova verzija Liste kategorija** (dodato 07.10.2026.): uz rešavanje spornih stavki (O-7) doneti novu Listu i poslati je na saglasnost — preko eArhiv-a ako se odnosi na IMS (O-17). Da li je usklađivati sa Uredbom o klasifikaciji 14/2023 (grupe 0–9) i Katalogom postupaka (O-26) i dodati kolonu „vrsta nosača”? | Saglasnost arhiva je uslov važenja rokova; Vojkan (sl. 6) preporučuje novu Listu | 6a |
+| O-30 | **Nova verzija Liste kategorija** (dodato 07.10.2026.): uz rešavanje spornih stavki (O-7) doneti novu Listu i poslati je na saglasnost — preko eArhiv-a ako se odnosi na IMS (O-17). Da li je usklađivati sa Uredbom o klasifikaciji 14/2023 (grupe 0–9) i Katalogom postupaka (O-26) i dodati kolonu „vrsta nosača”? | Saglasnost arhiva je uslov važenja rokova; Vojkan (sl. 6) preporučuje novu Listu | 6a — **nacrt pripremljen 08.12.2026.** (`aRhiva-docs/Lista kategorija - nacrt 2026 …`, pregled izmena u `.xlsx`): struktura i oznake ostaju kao u odobrenoj Listi (bez prelaska na grupe 0–9 i bez kolone „vrsta nosača”); spojeni duplikati, ispravke, računi 10 godina, 4 kategorije za elektronsko poslovanje. Čeka odluku arhivske službe o 15 predloga, zatim potpis direktora i slanje Državnom arhivu. |
 
 (O-9 iz plana od 23.09. — da li je sken samo radna kopija — rešava ovaj plan: sken je radna kopija dok ne prođe
 kontrolu i overu, a posle toga je elektronski dokument sa dokaznom snagom.)

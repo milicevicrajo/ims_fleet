@@ -183,6 +183,14 @@ class ListaTests(TestCase):
         self.assertEqual(po_vrsti["trajno_operativno"].redni_brojevi, [4])
         self.assertEqual(po_vrsti["pravopis_roka"].redni_brojevi, [6])
 
+    def test_isti_naziv_trazi_slicne_reci_koje_se_razlikuju(self):
+        akt = "Zapisnici, rešenja, odluke i drugi akti inspekcijskih i nadležnih organa iz oblasti "
+        self.assertFalse(lista._isti_naziv(akt + "BZR", akt + "ZOP"))  # Lista 2022: 400 i 415 nisu duplikati
+        self.assertTrue(lista._isti_naziv("Dokumentacija sistemskog i aplikativnog softvera",
+                                          "Dokumentacija sistematskog i aplikativnog softvera"))
+        self.assertTrue(lista._isti_naziv("Projektna dokumentacija u poslovima u eksploataciji",
+                                          "Projektna dokumentacija po poslovima u eksploataciji"))
+
     def test_uvoz_i_izvestaj(self):
         stavke = lista.procitaj(self.docx)
         verzija = lista.uvezi(stavke, naziv="Lista 2023", datum_donosenja=datetime.date(2023, 3, 10), aktivna=True)

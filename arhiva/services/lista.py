@@ -22,7 +22,7 @@ from arhiva.models import GrupaKategorija, Kategorija, VerzijaListe
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 POCETAK = Kategorija.PocetakRoka
 
-# Oznake koje Lista koristi za službe i centre (provereno na Listi od 10.03.2023.). Oznaka van
+# Oznake koje Lista koristi za službe i centre (provereno na Listi od 10.03.2022.). Oznaka van
 # ovog skupa se prijavljuje kao sporna (npr. 426), a zajednička oznaka kao „41/42/43/44" nije sporna.
 OCEKIVANE_OZNAKE = {"20", "30", "41", "42", "43", "44", "50", "60", "70", "81", "82", "120"}
 
@@ -188,9 +188,23 @@ def _isti_rok(clanovi):
     return len({_cist(s.rok_tekst).lower() for s in clanovi}) == 1
 
 
+def _isti_naziv(a, b):
+    """Naziv se poklapa bar 97 %, a reči po kojima se razlikuju i same liče („sistemskog” /
+    „sistematskog”). Kratke reči (u, po, i) se ne broje. „… iz oblasti BZR” i „… iz oblasti ZOP”
+    nisu ista stavka iako se dugački nazivi poklapaju preko 97 %."""
+    ka, kb = _kljuc(a), _kljuc(b)
+    if difflib.SequenceMatcher(None, ka, kb).ratio() < 0.97:
+        return False
+    sa, sb = set(ka.split()), set(kb.split())
+    samo_a = [r for r in sa - sb if len(r) > 2]
+    samo_b = [r for r in sb - sa if len(r) > 2]
+    return all(any(difflib.SequenceMatcher(None, r, d).ratio() >= 0.8 for d in drugi)
+               for prvi, drugi in ((samo_a, samo_b), (samo_b, samo_a)) for r in prvi)
+
+
 def grupe_duplikata(stavke):
-    """Iste stavke u istoj grupi (naziv se poklapa bar 97 %, npr. „sistemskog” / „sistematskog”),
-    kao spiskovi poređani po rednom broju; tri ista naziva su jedna grupa, ne dva para."""
+    """Iste stavke u istoj grupi (`_isti_naziv`), kao spiskovi poređani po rednom broju; tri ista
+    naziva su jedna grupa, ne dva para."""
     po_grupi, rezultat = {}, []
     for s in stavke:
         po_grupi.setdefault(s.grupa_redosled, []).append(s)
@@ -204,7 +218,7 @@ def grupe_duplikata(stavke):
 
         for i, a in enumerate(clanovi):
             for b in clanovi[i + 1:]:
-                if difflib.SequenceMatcher(None, _kljuc(a.naziv), _kljuc(b.naziv)).ratio() >= 0.97:
+                if _isti_naziv(a.naziv, b.naziv):
                     roditelj[koren(b.redni_broj)] = koren(a.redni_broj)
         skupovi = {}
         for s in clanovi:
