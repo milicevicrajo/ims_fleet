@@ -20,4 +20,11 @@ urlpatterns = [
     path("adresar/<int:pk>/", views.adresar_izmena, name="adresar_izmena"),
     path("adresar/predlozi/", views.adresar_predlozi, name="adresar_predlozi"),
     path("kategorije/", views.KategorijeView.as_view(), name="kategorije"),
+    path("arhivska-knjiga/", views.ArhivskaKnjigaView.as_view(), name="arhivska_knjiga"),
+    path("arhivska-knjiga/upis/", views.arhivska_knjiga_upis, name="arhivska_knjiga_upis"),
+    path("arhivska-knjiga/<int:pk>/", views.arhivska_knjiga_izmena, name="arhivska_knjiga_izmena"),
+    path("arhivska-knjiga/podesavanja/", views.arhivska_knjiga_podesavanja, name="arhivska_knjiga_podesavanja"),
+    path("lokacije/", views.LokacijeView.as_view(), name="lokacije"),
+    path("lokacije/nova/", views.lokacija_nova, name="lokacija_nova"),
+    path("lokacije/<int:pk>/", views.lokacija_izmena, name="lokacija_izmena"),
 ]

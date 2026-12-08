@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% comment %}Arhivska knjiga po uzoru na Kancelarko: 11 rubrika obrasca AK, filteri po statusu, štampa, izvoz u Excel i
+PDF prepis (uz primenjene filtere). Filteri po obrascu aplikacije (fleet-list-filter, data-auto-filter, Poništi).{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "fleet/includes/list_styles.html" %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-archive-outline"></i> Arhivska knjiga</h1>
+  <p>{{ stvaralac.naziv }} · {{ ukupno }} upisa · redni broj se nastavlja iz godine u godinu</p>
+</div>
+
+<div class="arhiva-info"><i class="mdi mdi-information"></i> Sledeći redni broj: <strong>{{ sledeci_broj }}</strong>.
+  Materijal nastao u {{ prepis_godina }}. upisuje se do aprila, a prepis za {{ prepis_godina }}. šalje se {{ stvaralac.nadlezni_arhiv|default:"nadležnom arhivu" }} do <strong>{{ prepis_rok|date:"d.m.Y." }}</strong>
+  (filter „Godina nastanka” {{ prepis_godina }}, pa „PDF prepis”).</div>
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <form id="arhiva-ak-filter" method="get" class="fleet-list-filter mb-0"><div class="arhiva-filter-grid arhiva-ak-filter">
+    <div><label class="form-label" for="ak-q">Pretraga</label><input id="ak-q" class="form-control" type="search" name="q" value="{{ forma.data.q|default:'' }}" placeholder="Redni broj, sadržaj, rok, zapisnik" data-auto-filter data-visible-filter></div>
+    <div><label class="form-label" for="ak-godina">Godina nastanka</label><input id="ak-godina" class="form-control" type="number" min="1900" max="2100" name="godina" value="{{ forma.data.godina|default:'' }}" placeholder="npr. {{ prepis_godina }}" data-auto-filter></div>
+    <div><label class="form-label" for="ak-status">Status</label><select id="ak-status" name="status" class="form-control" data-auto-filter>{% for v, naziv in forma.fields.status.choices %}<option value="{{ v }}" {% if v == forma.data.status %}selected{% endif %}>{{ naziv }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="ak-nosac">Nosač</label><select id="ak-nosac" name="nosac" class="form-control" data-auto-filter>{% for v, naziv in forma.fields.nosac.choices %}<option value="{{ v }}" {% if v == forma.data.nosac %}selected{% endif %}>{{ naziv }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="ak-po-strani">Po strani</label><select id="ak-po-strani" name="po_strani" class="form-control" data-auto-filter>{% for n in po_strani %}<option value="{{ n }}" {% if n == strana.paginator.per_page %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <a href="{% url 'arhiva:arhivska_knjiga' %}" class="btn btn-outline-secondary"><i class="mdi mdi-filter-remove"></i> Poništi</a>
+  </div></form>
+</div></div>
+
+<section class="arhiva-kartica">
+  <header>
+    <span>Upisi <span class="arhiva-small">{{ strana.paginator.count }}{% if strana.paginator.count != ukupno %} od {{ ukupno }}{% endif %}</span></span>
+    <span class="arhiva-akcije">
+      {% if moze_upis %}<a class="btn btn-primary btn-sm" href="{% url 'arhiva:arhivska_knjiga_upis' %}"><i class="mdi mdi-plus"></i> Novi upis</a>{% endif %}
+      <a class="btn btn-outline-secondary btn-sm" href="?{% if parametri %}{{ parametri }}&amp;{% endif %}izvoz=stampa" target="_blank" rel="noopener"><i class="mdi mdi-printer"></i> Štampaj</a>
+      <a class="btn btn-outline-success btn-sm" href="?{% if parametri %}{{ parametri }}&amp;{% endif %}izvoz=xlsx" download><i class="mdi mdi-microsoft-excel"></i> Izvoz u Excel</a>
+      <a class="btn btn-outline-danger btn-sm" href="?{% if parametri %}{{ parametri }}&amp;{% endif %}izvoz=pdf" target="_blank" rel="noopener"><i class="mdi mdi-file-pdf-box"></i> PDF prepis</a>
+      {% if moze_podesavanja %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'arhiva:arhivska_knjiga_podesavanja' %}"><i class="mdi mdi-cog"></i> Podešavanja</a>{% endif %}
+    </span>
+  </header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover table-bordered mb-0 arhiva-tabela kancelarko-tabela">
+      <thead>
+        <tr>{% for r in rubrike %}<th>{{ r }}</th>{% endfor %}{% if moze_izmenu %}<th>Akcije</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+      {% for u in strana.object_list %}
+        <tr>
+          {% for v in u.rubrike %}
+            {% if forloop.first %}<td class="arhiva-broj-kol"><span class="arhiva-broj">{{ v }}</span>{% if u.elektronski %} <span class="arhiva-badge interni" title="Elektronski materijal">el.</span>{% endif %}</td>
+            {% elif forloop.counter == 4 %}<td>{{ v|linebreaksbr }}{% if u.kategorija_id %}<div class="arhiva-small">Lista: {{ u.kategorija.redni_broj }}</div>{% endif %}</td>
+            {% elif forloop.counter == 2 or forloop.counter == 3 %}<td class="text-nowrap">{{ v }}</td>
+            {% else %}<td>{{ v|linebreaksbr }}</td>{% endif %}
+          {% endfor %}
+          {% if moze_izmenu %}<td><a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:arhivska_knjiga_izmena' u.pk %}" title="Izmena, upis zapisnika"><i class="mdi mdi-pencil"></i></a></td>{% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{% if moze_izmenu %}12{% else %}11{% endif %}" class="text-center text-muted py-4">Nema pronađenih unosa.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  <div class="arhiva-stranicenje">
+    <span class="arhiva-small">{% if strana.paginator.count %}Prikaz {{ strana.start_index }}–{{ strana.end_index }} od {{ strana.paginator.count }}{% endif %}</span>
+    {% if strana.has_other_pages %}
+    <ul class="pagination pagination-sm">
+      {% if strana.has_previous %}<li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page=1">Prva</a></li><li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page={{ strana.previous_page_number }}">Prethodna</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Strana {{ strana.number }} od {{ strana.paginator.num_pages }}</span></li>
+      {% if strana.has_next %}<li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page={{ strana.next_page_number }}">Sledeća</a></li><li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page={{ strana.paginator.num_pages }}">Poslednja</a></li>{% endif %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+{% include 'mobilni/mobile/_auto_filter_script.html' with form_id='arhiva-ak-filter' %}
+{% endblock %}

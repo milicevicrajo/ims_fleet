@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% comment %}Podaci o stvaraocu (zaglavlje prepisa arhivske knjige) i poslednji redni broj ranije knjige.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-cog"></i> Arhivska knjiga: podešavanja</h1>
+  <p><a class="text-white" href="{% url 'arhiva:arhivska_knjiga' %}"><i class="mdi mdi-arrow-left"></i> Arhivska knjiga</a>{% if stvaralac.izmenio %} · poslednja izmena {{ stvaralac.izmenio }} {{ stvaralac.izmenjeno_at|date:"d.m.Y. H:i" }}{% endif %}</p>
+</div>
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+  <section class="arhiva-kartica">
+    <header>Stvaralac i imalac dokumentarnog materijala (zaglavlje prepisa)</header>
+    <div><div class="arhiva-zavedi-grid">
+      {% include "arhiva/_polje.html" with polje=forma.naziv klasa="arhiva-pola" obavezno=1 %}
+      {% include "arhiva/_polje.html" with polje=forma.sediste klasa="arhiva-pola" %}
+      {% include "arhiva/_polje.html" with polje=forma.maticni_broj %}
+      {% include "arhiva/_polje.html" with polje=forma.pib %}
+      {% include "arhiva/_polje.html" with polje=forma.jbkjs %}
+      <div></div>
+      {% include "arhiva/_polje.html" with polje=forma.ovlasceno_lice klasa="arhiva-pola" %}
+      {% include "arhiva/_polje.html" with polje=forma.odgovorno_lice klasa="arhiva-pola" %}
+      {% include "arhiva/_polje.html" with polje=forma.nadlezni_arhiv klasa="arhiva-pola" %}
+    </div></div>
+  </section>
+  <section class="arhiva-kartica">
+    <header>Nastavak rednog broja</header>
+    <div>
+      <div class="arhiva-zavedi-grid">
+        {% include "arhiva/_polje.html" with polje=forma.poslednji_raniji_broj %}
+        <div class="arhiva-pola arhiva-small arhiva-razmak-gore">
+          {% if brojac and brojac.poslednji_broj > stvaralac.poslednji_raniji_broj %}Aplikacija je već dala brojeve od {{ stvaralac.poslednji_raniji_broj|add:1 }} do {{ brojac.poslednji_broj }}; ovaj broj se više ne menja.
+          {% else %}Upisuje se poslednji redni broj iz ranije arhivske knjige (papir ili Kancelarko). Prvi upis u aplikaciji dobija sledeći broj; raniji upisi se mogu prepisati sa svojim brojem.{% endif %}
+        </div>
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore">
+        <button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Sačuvaj</button>
+        <a class="btn btn-outline-secondary" href="{% url 'arhiva:arhivska_knjiga' %}">Odustani</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% endblock %}

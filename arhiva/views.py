@@ -1,5 +1,5 @@
 """Arhiva — ekrani po uzoru na Kancelarko: knjige dokumenata, pregled knjige (izvoz, štampa), zavedi dokument, detalj
-upisa (izmena, podbroj, fajlovi, storno, istorija), adresar; šifarnik kategorija.
+upisa (izmena, podbroj, fajlovi, storno, istorija), adresar, arhivska knjiga (prepis), lokacije; šifarnik kategorija.
 
 `views` samo prikazuje; broj i pravila su u `services.delovodnik`.
 """
@@ -21,12 +21,13 @@ from django.views.generic import TemplateView
 
 from arhiva import oj
 from arhiva.access import predmeti
-from arhiva.forms import (AktForm, FilterKnjigeForm, IzmenaForm, KorespondentForm, NovaKnjigaForm, PisarnicaForm,
-                          PrilogForm, StornoForm)
-from arhiva.models import (Akt, EvidencionaKnjiga, GrupaKategorija, Kategorija, Korespondent, Predmet, Prilog,
-                           VerzijaListe)
+from arhiva.forms import (AktForm, FilterArhivskeKnjigeForm, FilterKnjigeForm, IzmenaForm, KorespondentForm,
+                          LokacijaForm, NovaKnjigaForm, PisarnicaForm, PrilogForm, StornoForm, StvaralacForm,
+                          UpisArhivskeKnjigeForm)
+from arhiva.models import (Akt, BrojacArhivskeKnjige, EvidencionaKnjiga, GrupaKategorija, Kategorija, Korespondent,
+                           Lokacija, Predmet, Prilog, Stvaralac, UpisArhivskeKnjige, VerzijaListe)
 from arhiva.pretraga import reci_upita
-from arhiva.services import adresar, delovodnik, kancelarko
+from arhiva.services import adresar, arhivska_knjiga, delovodnik, kancelarko
 from arhiva.services import prilozi as prilozi_servis
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
 
@@ -473,3 +474,198 @@ class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequi
                    grupe=GrupaKategorija.objects.filter(verzija=verzija) if verzija else [],
                    filteri={"q": g.get("q", ""), "rok": rok, "grupa": g.get("grupa", "")})
         return ctx
+
+
+# ---------------------------------------------------------------- arhivska knjiga (K3)
+
+class ArhivskaKnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Arhivska knjiga (kao u Kancelarku): 11 rubrika obrasca AK, filteri po statusu, štampa, izvoz u Excel i PDF
+    prepis (`?izvoz=xlsx|pdf|stampa`, uz primenjene filtere)."""
+
+    template_name = "arhiva/arhivska_knjiga.html"
+    PO_STRANI = (10, 25, 50, 100)
+
+    def get(self, request, *args, **kwargs):
+        self.forma = FilterArhivskeKnjigeForm(request.GET or None)
+        izvoz = request.GET.get("izvoz")
+        if izvoz == "xlsx":
+            odgovor = HttpResponse(arhivska_knjiga.izvoz_xlsx(self._upisi()),
+                                   content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            odgovor["Content-Disposition"] = f'attachment; filename="arhivska_knjiga{self._sufiks()}.xlsx"'
+            return odgovor
+        if izvoz == "pdf":
+            try:
+                sadrzaj = arhivska_knjiga.prepis_pdf(self._upisi(), godina=self._godina())
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+                return redirect(f"{reverse('arhiva:arhivska_knjiga')}?{self._parametri()}")
+            odgovor = HttpResponse(sadrzaj, content_type="application/pdf")
+            odgovor["Content-Disposition"] = f'inline; filename="prepis_arhivske_knjige{self._sufiks()}.pdf"'
+            return odgovor
+        if izvoz == "stampa":
+            upisi = self._upisi()
+            for u in upisi:
+                u.rubrike = arhivska_knjiga.rubrike(u)
+            return render(request, "arhiva/arhivska_knjiga_stampa.html", {
+                "upisi": upisi, "rubrike": arhivska_knjiga.RUBRIKE, "godina": self._godina(),
+                "stvaralac": Stvaralac.podaci(), "sada": timezone.localtime()})
+        return super().get(request, *args, **kwargs)
+
+    def _godina(self):
+        return self.forma.cleaned_data.get("godina") if self.forma.is_valid() else None
+
+    def _sufiks(self):
+        return f"_{self._godina()}" if self._godina() else ""
+
+    def _parametri(self):
+        parametri = self.request.GET.copy()
+        for kljuc in ("page", "izvoz"):
+            parametri.pop(kljuc, None)
+        return parametri.urlencode()
+
+    def _upisi(self):
+        qs = UpisArhivskeKnjige.objects.select_related("lokacija__roditelj__roditelj__roditelj", "kategorija")
+        if self.forma.is_valid():
+            f = self.forma.cleaned_data
+            if f.get("godina"):
+                qs = arhivska_knjiga.za_godinu(qs, f["godina"])
+            if f.get("status"):
+                qs = arhivska_knjiga.po_statusu(qs, f["status"])
+            if f.get("nosac"):
+                qs = qs.filter(nosac=f["nosac"])
+            for rec in reci_upita(f.get("q")):
+                qs = qs.filter(pretraga__icontains=rec)
+        return qs.order_by("redni_broj")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        po_strani = self.forma.cleaned_data.get("po_strani") if self.forma.is_valid() else None
+        po_strani = po_strani if po_strani in self.PO_STRANI else 25
+        strana = Paginator(self._upisi().reverse(), po_strani).get_page(self.request.GET.get("page"))
+        for u in strana.object_list:
+            u.rubrike = arhivska_knjiga.rubrike(u)
+        danas = timezone.localdate()
+        ctx.update(title="Arhivska knjiga", forma=self.forma, strana=strana, po_strani=self.PO_STRANI,
+                   rubrike=arhivska_knjiga.RUBRIKE, parametri=self._parametri(),
+                   ukupno=UpisArhivskeKnjige.objects.count(), sledeci_broj=arhivska_knjiga.sledeci_broj(),
+                   stvaralac=Stvaralac.podaci(), prepis_godina=danas.year - 1,
+                   prepis_rok=danas.replace(month=4, day=30),
+                   moze_upis=user_has_role_permission(self.request.user, "arhiva:arhivska_knjiga_upis"),
+                   moze_izmenu=user_has_role_permission(self.request.user, "arhiva:arhivska_knjiga_izmena"),
+                   moze_podesavanja=user_has_role_permission(self.request.user, "arhiva:arhivska_knjiga_podesavanja"))
+        return ctx
+
+
+def _kategorije_json(forma):
+    """Rubrike 5–7 za svaku ponuđenu kategoriju (forma ih popunjava pri izboru kategorije)."""
+    return {str(k.pk): arhivska_knjiga.predlog_iz_kategorije(k) for k in forma.fields["kategorija"].queryset}
+
+
+def _upis_forma(request, upis=None):
+    forma = UpisArhivskeKnjigeForm(request.POST or None, upis=upis)
+    if request.method == "POST" and forma.is_valid():
+        polja = {k: v for k, v in forma.cleaned_data.items() if k != "redni_broj"}
+        try:
+            if upis is None:
+                sacuvan = arhivska_knjiga.upisi(ko=request.user, redni_broj=forma.cleaned_data.get("redni_broj"),
+                                                **polja)
+            else:
+                sacuvan = arhivska_knjiga.izmeni(upis, ko=request.user, **polja)
+        except ValidationError as exc:
+            if hasattr(exc, "error_dict"):
+                for polje, greske in exc.message_dict.items():
+                    forma.add_error(polje if polje in forma.fields else None, greske)
+            else:
+                forma.add_error(None, exc.messages)
+        else:
+            messages.success(request, f"Upisano pod rednim brojem {sacuvan.redni_broj}." if upis is None
+                             else f"Sačuvane su izmene upisa {sacuvan.redni_broj}.")
+            if upis is None and "sledeci" in request.POST:
+                return redirect("arhiva:arhivska_knjiga_upis")
+            return redirect(f"{reverse('arhiva:arhivska_knjiga')}?q={sacuvan.redni_broj}")
+    return render(request, "arhiva/arhivska_knjiga_upis.html", {
+        "title": f"Arhivska knjiga: upis {upis.redni_broj}" if upis else "Arhivska knjiga: novi upis",
+        "forma": forma, "upis": upis, "sledeci_broj": arhivska_knjiga.sledeci_broj() if upis is None else None,
+        "stvaralac": Stvaralac.podaci(), "kategorije_json": _kategorije_json(forma),
+        "ima_lokacija": Lokacija.objects.exists(),
+        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)
+
+
+@login_required
+@role_permission_required()
+def arhivska_knjiga_upis(request):
+    return _upis_forma(request)
+
+
+@login_required
+@role_permission_required()
+def arhivska_knjiga_izmena(request, pk):
+    return _upis_forma(request, get_object_or_404(UpisArhivskeKnjige, pk=pk))
+
+
+@login_required
+@role_permission_required()
+def arhivska_knjiga_podesavanja(request):
+    """Podaci o stvaraocu (zaglavlje prepisa) i poslednji redni broj ranije arhivske knjige."""
+    stvaralac = Stvaralac.podaci()
+    forma = StvaralacForm(request.POST or None, instance=stvaralac)
+    if request.method == "POST" and forma.is_valid():
+        try:
+            arhivska_knjiga.sacuvaj_stvaraoca(forma.save(commit=False), ko=request.user)
+        except ValidationError as exc:
+            for polje, greske in exc.message_dict.items():
+                forma.add_error(polje if polje in forma.fields else None, greske)
+        else:
+            messages.success(request, "Sačuvani su podaci o stvaraocu.")
+            return redirect("arhiva:arhivska_knjiga")
+    return render(request, "arhiva/arhivska_knjiga_podesavanja.html", {
+        "title": "Arhivska knjiga: podešavanja", "forma": forma, "stvaralac": stvaralac,
+        "brojac": BrojacArhivskeKnjige.objects.filter(pk=1).first(),
+        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)
+
+
+class LokacijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Lokacije (Kancelarko: Fizičke lokacije): prostorije, regali, police i uređaji za rubriku 9 arhivske knjige."""
+
+    template_name = "arhiva/lokacije.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        lokacije = list(Lokacija.objects.select_related("roditelj__roditelj__roditelj"))
+        upisa = dict(UpisArhivskeKnjige.objects.filter(lokacija__isnull=False).order_by()
+                     .values_list("lokacija_id").annotate(n=Count("pk")))
+        for lok in lokacije:
+            lok.broj_upisa = upisa.get(lok.pk, 0)
+            lok.dubina = lok.puni_naziv.count(" › ")
+        ctx.update(title="Lokacije", lokacije=sorted(lokacije, key=lambda lok: lok.puni_naziv.lower()),
+                   moze_izmenu=user_has_role_permission(self.request.user, "arhiva:lokacija_izmena"),
+                   moze_novu=user_has_role_permission(self.request.user, "arhiva:lokacija_nova"))
+        return ctx
+
+
+def _lokacija_forma(request, lokacija=None):
+    forma = LokacijaForm(request.POST or None, instance=lokacija,
+                         initial={"roditelj": request.GET.get("u")} if lokacija is None else None)
+    if request.method == "POST" and forma.is_valid():
+        lok = forma.save(commit=False)
+        if lokacija is None:
+            lok.kreirao = request.user
+        lok.save()
+        messages.success(request, f"Sačuvano: {lok.puni_naziv}.")
+        return redirect("arhiva:lokacije")
+    return render(request, "arhiva/lokacija.html", {
+        "title": f"Lokacija: {lokacija.puni_naziv}" if lokacija else "Nova lokacija", "forma": forma,
+        "lokacija": lokacija, "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"},
+        status=400 if forma.errors else 200)
+
+
+@login_required
+@role_permission_required()
+def lokacija_nova(request):
+    return _lokacija_forma(request)
+
+
+@login_required
+@role_permission_required()
+def lokacija_izmena(request, pk):
+    return _lokacija_forma(request, get_object_or_404(Lokacija, pk=pk))

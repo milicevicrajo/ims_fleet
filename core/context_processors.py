@@ -87,7 +87,7 @@ def current_app(request):
         },
         "arhiva_permissions": {
             code: user_has_role_permission(request.user, f"arhiva:{code}")
-            for code in ("delovodnik", "pisarnica", "adresar", "kategorije")
+            for code in ("delovodnik", "pisarnica", "arhivska_knjiga", "adresar", "kategorije", "lokacije")
         },
         # Dokumentacija SM (plan 3.13a): čitanje ima uloga Zaposleni, ostalo urednik.
         "dokumentacija_sm_permissions": {

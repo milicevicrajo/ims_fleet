@@ -217,7 +217,7 @@ Fajlova u izvozu nema. Ako se u Kancelarku ipak prilažu, preuzimaju se posebno 
 |---|---|---|
 | K1 | Izmene modela, uvoz 2025. i 2026., Knjige dokumenata i Pregled knjige (samo čitanje), izvoz u Excel | izvoz iz aplikacije je isti kao izvoz iz Kancelarka — **gotovo 08.12.2026.: 2025. i 2026. uvezeni u IMS_ERP, izvoz isti kao iz Kancelarka** (3.11, odeljak 5) |
 | K2 | Zavođenje: Zavedi dokument, Adresar, fajlovi, štampa, podbroj, storno, prava (O-11) | probni rad na probnoj knjizi — **kod gotov 08.12.2026.** (3.11, odeljci 1, 2 i 6); probni rad čeka |
-| K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. |
+| K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. — **kod gotov 08.12.2026.** (3.11, odeljak 7): 11 rubrika, lokacije, stvaralac, štampa, Excel, PDF prepis; uvoz ranijih upisa čeka K-6 |
 | K4 | Potpisivanje i slanje | probni rad sa potpisnikom |
 | Prelazak | poslednji uvoz tekuće godine iz Kancelarka, zatim zavođenje u aplikaciji od sledećeg broja | služba zavodi samo u aplikaciji |
 

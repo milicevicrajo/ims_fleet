@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% comment %}Upis ili izmena reda arhivske knjige (11 rubrika obrasca AK). Papirni materijal: broj jedinica i prostorija
+i polica; elektronski: format, MB i uređaj. Kategorija iz Liste popunjava rubrike 5–7.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-archive-plus-outline"></i> {% if upis %}Upis {{ upis.redni_broj }}{% else %}Novi upis u arhivsku knjigu{% endif %}</h1>
+  <p><a class="text-white" href="{% url 'arhiva:arhivska_knjiga' %}"><i class="mdi mdi-arrow-left"></i> Arhivska knjiga</a>{% if upis %} · upisao {{ upis.kreirao|default:"—" }} {{ upis.kreirano_at|date:"d.m.Y." }}{% if upis.izmenio %} · poslednja izmena {{ upis.izmenio }} {{ upis.izmenjeno_at|date:"d.m.Y. H:i" }}{% endif %}{% endif %}</p>
+</div>
+{% if not upis %}<div class="arhiva-info"><i class="mdi mdi-information"></i> Upis dobija redni broj <strong>{{ sledeci_broj }}</strong>. Upisuje se kategorija materijala (npr. „Ulazne fakture”), ne pojedinačni dokument; za isti materijal na papiru i u elektronskom obliku prave se dva upisa.</div>{% endif %}
+{% if not ima_lokacija %}<div class="arhiva-info uvoz"><i class="mdi mdi-alert"></i> Lokacije još nisu unete. Rubrika 9 se može upisati tekstom u polje „Lokacija — dopuna”, a prostorije, police i uređaji se unose u <a href="{% url 'arhiva:lokacije' %}">Lokacije</a>.</div>{% endif %}
+
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+  <section class="arhiva-kartica">
+    <header>Materijal (rubrike 2–7)</header>
+    <div><div class="arhiva-zavedi-grid">
+      {% include "arhiva/_polje.html" with polje=forma.datum_upisa obavezno=1 %}
+      {% include "arhiva/_polje.html" with polje=forma.godina_od obavezno=1 %}
+      {% include "arhiva/_polje.html" with polje=forma.godina_do %}
+      {% if forma.redni_broj %}{% include "arhiva/_polje.html" with polje=forma.redni_broj %}{% else %}<div></div>{% endif %}
+      {% include "arhiva/_polje.html" with polje=forma.kategorija klasa="arhiva-siroko" %}
+      {% include "arhiva/_polje.html" with polje=forma.sadrzaj klasa="arhiva-siroko" obavezno=1 %}
+      {% include "arhiva/_polje.html" with polje=forma.klasifikaciona_oznaka %}
+      {% include "arhiva/_polje.html" with polje=forma.rok_cuvanja obavezno=1 %}
+      {% include "arhiva/_polje.html" with polje=forma.rok_godina %}
+      <div class="form-check arhiva-razmak-gore">{{ forma.trajno }} <label class="form-check-label" for="{{ forma.trajno.id_for_label }}">{{ forma.trajno.label }}</label></div>
+      {% include "arhiva/_polje.html" with polje=forma.broj_saglasnosti klasa="arhiva-siroko" %}
+    </div></div>
+  </section>
+
+  <section class="arhiva-kartica">
+    <header>Količina i lokacija (rubrike 8 i 9)</header>
+    <div>
+      <div class="arhiva-smer" id="ak-nosac">{% for r in forma.nosac %}<label>{{ r.tag }} {{ r.choice_label }}</label>{% endfor %}</div>
+      {% for e in forma.nosac.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      <div class="arhiva-zavedi-grid arhiva-razmak-gore" data-nosac="papir">
+        {% include "arhiva/_polje.html" with polje=forma.kolicina obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.jedinica obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.duzni_metri %}
+      </div>
+      <div class="arhiva-zavedi-grid arhiva-razmak-gore" data-nosac="elektronski">
+        {% include "arhiva/_polje.html" with polje=forma.format obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.kapacitet_mb obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.broj_fajlova %}
+      </div>
+      <div class="arhiva-zavedi-grid arhiva-razmak-gore">
+        {% include "arhiva/_polje.html" with polje=forma.lokacija klasa="arhiva-pola" obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.lokacija_opis klasa="arhiva-pola" %}
+      </div>
+    </div>
+  </section>
+
+  <section class="arhiva-kartica">
+    <header>Zapisnik i primedba (rubrike 10 i 11)</header>
+    <div><div class="arhiva-zavedi-grid">
+      {% include "arhiva/_polje.html" with polje=forma.zapisnik_vrsta %}
+      {% include "arhiva/_polje.html" with polje=forma.zapisnik_broj %}
+      {% include "arhiva/_polje.html" with polje=forma.zapisnik_datum %}
+      <div class="arhiva-small arhiva-razmak-gore">Upisuje se posle uništenja (izlučivanja) ili predaje arhivu.</div>
+      {% include "arhiva/_polje.html" with polje=forma.primedba klasa="arhiva-siroko" %}
+    </div>
+    <div class="arhiva-akcije arhiva-razmak-gore">
+      <button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Sačuvaj</button>
+      {% if not upis %}<button class="btn btn-outline-primary" type="submit" name="sledeci" value="1"><i class="mdi mdi-content-save-move"></i> Sačuvaj i upiši sledeći</button>{% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'arhiva:arhivska_knjiga' %}">Odustani</a>
+    </div></div>
+  </section>
+</form>
+{{ kategorije_json|json_script:"ak-kategorije" }}
+<script>
+(function () {
+  var kategorije = JSON.parse(document.getElementById('ak-kategorije').textContent);
+  var forma = document.querySelector('.arhiva-form');
+  function polje(ime) { return forma.querySelector('[name="' + ime + '"]'); }
+  function nosac() { var izabran = forma.querySelector('[name="nosac"]:checked'); return izabran ? izabran.value : 'papir'; }
+  function prikazi() {
+    forma.querySelectorAll('[data-nosac]').forEach(function (blok) { blok.style.display = blok.dataset.nosac === nosac() ? '' : 'none'; });
+    var lok = polje('lokacija');
+    if (lok) { lok.previousElementSibling.textContent = nosac() === 'elektronski' ? 'Uređaj i lokacija *' : 'Prostorija i polica *'; }
+  }
+  forma.querySelectorAll('[name="nosac"]').forEach(function (r) { r.addEventListener('change', prikazi); });
+  prikazi();
+  var izbor = polje('kategorija');
+  if (izbor) {
+    izbor.addEventListener('change', function () {
+      var k = kategorije[izbor.value];
+      if (!k) { return; }
+      polje('klasifikaciona_oznaka').value = k.klasifikaciona_oznaka || '';
+      polje('rok_cuvanja').value = k.rok_cuvanja || '';
+      polje('rok_godina').value = k.rok_godina || '';
+      polje('trajno').checked = !!k.trajno;
+      polje('broj_saglasnosti').value = k.broj_saglasnosti || '';
+      var sadrzaj = polje('sadrzaj');
+      if (!sadrzaj.value.trim()) { sadrzaj.value = izbor.options[izbor.selectedIndex].text.replace(/^\d+\.\s*/, '').split(' · ')[0]; }
+    });
+  }
+})();
+</script>
+{% endblock %}

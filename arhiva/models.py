@@ -410,3 +410,187 @@ class IstorijaUpisa(models.Model):
 
     def __str__(self):
         return f"{self.get_radnja_display()} · {self.opis[:60]}"
+
+
+# ---------------------------------------------------------------- arhivska knjiga (faza 6a, K3)
+
+class Lokacija(models.Model):
+    """Gde se čuva materijal (rubrika 9 arhivske knjige): prostorija → regal → polica → pozicija, a za elektronski
+    materijal uređaj (lokalni server, rezervni disk, spoljni sistem kao SEF)."""
+
+    class Vrsta(models.TextChoices):
+        PROSTORIJA = "prostorija", "Prostorija"
+        REGAL = "regal", "Regal / ormar"
+        POLICA = "polica", "Polica"
+        POZICIJA = "pozicija", "Pozicija"
+        UREDJAJ = "uredjaj", "Uređaj (elektronski materijal)"
+
+    roditelj = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="deca",
+                                 verbose_name="Nalazi se u")
+    vrsta = models.CharField(max_length=12, choices=Vrsta.choices, default=Vrsta.PROSTORIJA, verbose_name="Vrsta")
+    naziv = models.CharField(max_length=200, verbose_name="Naziv")
+    opis = models.CharField(max_length=500, blank=True, default="", verbose_name="Opis (adresa, sprat, kapacitet)")
+    aktivna = models.BooleanField(default=True, verbose_name="Nudi se pri upisu")
+    kreirao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="+")
+    kreirano_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "arhiva_lokacija"
+        ordering = ["naziv"]
+        verbose_name = "Lokacija"
+        verbose_name_plural = "Lokacije"
+
+    def __str__(self):
+        return self.puni_naziv
+
+    @property
+    def elektronska(self):
+        return self.vrsta == self.Vrsta.UREDJAJ
+
+    @property
+    def puni_naziv(self):
+        """„Arhiva, prizemlje › Regal 2 › Polica 3” (najviše deset nivoa, da petlja ne zaglavi)."""
+        delovi, cvor = [], self
+        for _ in range(10):
+            if cvor is None:
+                break
+            delovi.append(cvor.naziv)
+            cvor = cvor.roditelj
+        return " › ".join(reversed(delovi))
+
+
+class Stvaralac(models.Model):
+    """Podaci o stvaraocu i imaocu dokumentarnog materijala (zaglavlje prepisa arhivske knjige). Jedan red."""
+
+    naziv = models.CharField(max_length=255, default="Institut IMS", verbose_name="Naziv")
+    sediste = models.CharField(max_length=255, blank=True, default="", verbose_name="Sedište i adresa")
+    maticni_broj = models.CharField(max_length=20, blank=True, default="", verbose_name="Matični broj")
+    pib = models.CharField(max_length=20, blank=True, default="", verbose_name="PIB")
+    jbkjs = models.CharField(max_length=20, blank=True, default="", verbose_name="JBKJS")
+    ovlasceno_lice = models.CharField(max_length=200, blank=True, default="",
+                                      verbose_name="Ovlašćeno lice (potpisuje prepis)")
+    odgovorno_lice = models.CharField(max_length=200, blank=True, default="",
+                                      verbose_name="Lice odgovorno za arhivsku knjigu")
+    nadlezni_arhiv = models.CharField(max_length=200, blank=True, default="Državni arhiv Srbije",
+                                      verbose_name="Nadležni arhiv")
+    poslednji_raniji_broj = models.PositiveIntegerField(
+        default=0, verbose_name="Poslednji redni broj u ranijoj arhivskoj knjizi",
+        help_text="Redni broj se nastavlja iz godine u godinu: prvi upis u aplikaciji dobija sledeći broj.")
+    izmenio = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="+")
+    izmenjeno_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "arhiva_stvaralac"
+        verbose_name = "Stvaralac"
+        verbose_name_plural = "Stvaralac"
+
+    def __str__(self):
+        return self.naziv
+
+    @classmethod
+    def podaci(cls):
+        return cls.objects.order_by("pk").first() or cls.objects.create()
+
+
+class BrojacArhivskeKnjige(models.Model):
+    """Poslednji redni broj arhivske knjige — jedna knjiga za sve godine. Red se zaključava pri upisu."""
+
+    poslednji_broj = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "arhiva_brojac_arhivske_knjige"
+        verbose_name = "Brojač arhivske knjige"
+        verbose_name_plural = "Brojač arhivske knjige"
+
+    def __str__(self):
+        return str(self.poslednji_broj)
+
+
+class UpisArhivskeKnjige(models.Model):
+    """Jedan red arhivske knjige (obrazac AK, 11 rubrika). Upisuje se kategorija materijala, ne pojedinačni dokument;
+    ista kategorija može imati dva reda — papirni i elektronski. Redni broj daje `services.arhivska_knjiga`."""
+
+    class Nosac(models.TextChoices):
+        PAPIR = "papir", "Papir"
+        ELEKTRONSKI = "elektronski", "Elektronski"
+
+    class Jedinica(models.TextChoices):
+        REGISTRATOR = "registrator", "registrator"
+        FASCIKLA = "fascikla", "fascikla"
+        KUTIJA = "kutija", "kutija"
+        KNJIGA = "knjiga", "knjiga"
+        SVEZANJ = "svezanj", "svežanj"
+
+    class Zapisnik(models.TextChoices):
+        UNISTENJE = "unistenje", "Uništenje (izlučivanje)"
+        PREDAJA = "predaja", "Predaja arhivu"
+
+    redni_broj = models.PositiveIntegerField(unique=True, verbose_name="Redni broj")
+    datum_upisa = models.DateField(verbose_name="Datum upisa")
+    godina_od = models.PositiveSmallIntegerField(verbose_name="Godina nastanka (od)")
+    godina_do = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Godina nastanka (do)")
+    sadrzaj = models.TextField(verbose_name="Sadržaj")
+    kategorija = models.ForeignKey(Kategorija, null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="upisi_arhivske_knjige", verbose_name="Kategorija iz Liste")
+    klasifikaciona_oznaka = models.CharField(max_length=60, blank=True, default="", verbose_name="Klasifikaciona oznaka")
+    rok_cuvanja = models.CharField(max_length=200, verbose_name="Rok čuvanja")
+    rok_godina = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Rok (godina)")
+    trajno = models.BooleanField(default=False, verbose_name="Trajno")
+    broj_saglasnosti = models.CharField(max_length=200, blank=True, default="",
+                                        verbose_name="Broj saglasnosti na listu kategorija")
+    nosac = models.CharField(max_length=12, choices=Nosac.choices, default=Nosac.PAPIR, verbose_name="Nosač")
+    kolicina = models.PositiveIntegerField(null=True, blank=True, verbose_name="Broj jedinica")
+    jedinica = models.CharField(max_length=12, choices=Jedinica.choices, blank=True, default="",
+                                verbose_name="Jedinica")
+    duzni_metri = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True,
+                                      verbose_name="Dužni metri (dodatno)")
+    format = models.CharField(max_length=60, blank=True, default="", verbose_name="Format (npr. PDF, XML)")
+    kapacitet_mb = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                       verbose_name="Memorijski kapacitet (MB)")
+    broj_fajlova = models.PositiveIntegerField(null=True, blank=True, verbose_name="Broj dokumenata (fajlova)")
+    lokacija = models.ForeignKey(Lokacija, null=True, blank=True, on_delete=models.PROTECT, related_name="upisi",
+                                 verbose_name="Prostorija i polica / uređaj")
+    lokacija_opis = models.CharField(max_length=255, blank=True, default="",
+                                     verbose_name="Lokacija — dopuna (npr. kutije 1–12, putanja)")
+    zapisnik_vrsta = models.CharField(max_length=12, choices=Zapisnik.choices, blank=True, default="",
+                                      verbose_name="Zapisnik o")
+    zapisnik_broj = models.CharField(max_length=60, blank=True, default="", verbose_name="Broj zapisnika")
+    zapisnik_datum = models.DateField(null=True, blank=True, verbose_name="Datum zapisnika")
+    primedba = models.TextField(blank=True, default="", verbose_name="Primedba")
+    pretraga = models.CharField(max_length=1200, blank=True, default="", editable=False)
+    kreirao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="+")
+    kreirano_at = models.DateTimeField(auto_now_add=True)
+    izmenio = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="+")
+    izmenjeno_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "arhiva_upis_arhivske_knjige"
+        ordering = ["redni_broj"]
+        indexes = [models.Index(fields=["godina_od", "godina_do"], name="arhiva_ak_godine")]
+        verbose_name = "Upis arhivske knjige"
+        verbose_name_plural = "Arhivska knjiga"
+
+    def __str__(self):
+        return f"{self.redni_broj}. {self.sadrzaj[:80]}"
+
+    @property
+    def elektronski(self):
+        return self.nosac == self.Nosac.ELEKTRONSKI
+
+    @property
+    def poslednja_godina(self):
+        return self.godina_do or self.godina_od
+
+    def save(self, *args, **kwargs):
+        from arhiva.pretraga import normalizuj
+
+        self.pretraga = normalizuj(" ".join(str(v) for v in (
+            self.redni_broj, self.sadrzaj, self.klasifikaciona_oznaka, self.rok_cuvanja, self.format,
+            self.lokacija_opis, self.zapisnik_broj, self.primedba) if v))[:1200]
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"pretraga"})
+        super().save(*args, **kwargs)

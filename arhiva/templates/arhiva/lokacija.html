@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% comment %}Lokacija: nova ili izmena. Lokacija sa upisima se ne briše; ako se ne koristi, isključi se „Nudi se pri upisu”.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-map-marker-radius-outline"></i> {% if lokacija %}{{ lokacija.puni_naziv }}{% else %}Nova lokacija{% endif %}</h1>
+  <p><a class="text-white" href="{% url 'arhiva:lokacije' %}"><i class="mdi mdi-arrow-left"></i> Lokacije</a></p>
+</div>
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  <section class="arhiva-kartica">
+    <header>Podaci</header>
+    <div>
+      {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="arhiva-zavedi-grid">
+        {% include "arhiva/_polje.html" with polje=forma.vrsta obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.naziv obavezno=1 %}
+        {% include "arhiva/_polje.html" with polje=forma.roditelj klasa="arhiva-pola" %}
+        {% include "arhiva/_polje.html" with polje=forma.opis klasa="arhiva-siroko" %}
+        <div class="arhiva-siroko"><div class="form-check">{{ forma.aktivna }} <label class="form-check-label" for="{{ forma.aktivna.id_for_label }}">{{ forma.aktivna.label }}</label></div></div>
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore">
+        <button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Sačuvaj</button>
+        <a class="btn btn-outline-secondary" href="{% url 'arhiva:lokacije' %}">Odustani</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% endblock %}

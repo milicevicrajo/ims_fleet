@@ -1,0 +1,1 @@
+<div{% if klasa %} class="{{ klasa }}"{% endif %}><label class="form-label" for="{{ polje.id_for_label }}">{{ polje.label }}{% if obavezno %} *{% endif %}</label>{{ polje }}{% if polje.help_text %}<div class="arhiva-small">{{ polje.help_text }}</div>{% endif %}{% for e in polje.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>

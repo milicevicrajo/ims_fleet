@@ -13,6 +13,11 @@
             <i class="mdi mdi-file-document-edit-outline"></i><span class="hide-menu">Zavedi dokument</span>
           </a>
         </li>{% endif %}
+        {% if arhiva_permissions.arhivska_knjiga %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:arhivska_knjiga' %}">
+            <i class="mdi mdi-archive-outline"></i><span class="hide-menu">Arhivska knjiga</span>
+          </a>
+        </li>{% endif %}
         {% if arhiva_permissions.adresar %}<li class="sidebar-item">
           <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:adresar' %}">
             <i class="mdi mdi-card-account-mail-outline"></i><span class="hide-menu">Adresar</span>
@@ -21,6 +26,11 @@
         {% if arhiva_permissions.kategorije %}<li class="sidebar-item">
           <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:kategorije' %}">
             <i class="mdi mdi-format-list-numbered"></i><span class="hide-menu">Lista kategorija</span>
+          </a>
+        </li>{% endif %}
+        {% if arhiva_permissions.lokacije %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:lokacije' %}">
+            <i class="mdi mdi-map-marker-radius-outline"></i><span class="hide-menu">Lokacije</span>
           </a>
         </li>{% endif %}
       </ul>

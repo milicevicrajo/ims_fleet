@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% comment %}Lokacije (Kancelarko: Fizičke lokacije): prostorije → regali → police → pozicije i uređaji za elektronski
+materijal; rubrika 9 arhivske knjige.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-map-marker-radius-outline"></i> Lokacije</h1>
+  <p>Gde se čuva materijal: prostorije, regali i police za papir; uređaji za elektronski materijal · {{ lokacije|length }} lokacija</p>
+</div>
+<section class="arhiva-kartica">
+  <header>
+    <span>Lokacije</span>
+    {% if moze_novu %}<span class="arhiva-akcije"><a class="btn btn-primary btn-sm" href="{% url 'arhiva:lokacija_nova' %}"><i class="mdi mdi-plus"></i> Nova lokacija</a></span>{% endif %}
+  </header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover table-bordered mb-0 arhiva-tabela kancelarko-tabela">
+      <thead><tr><th>Naziv</th><th>Vrsta</th><th>Opis</th><th>Upisa u arhivskoj knjizi</th><th>Akcije</th></tr></thead>
+      <tbody>
+      {% for lok in lokacije %}
+        <tr{% if not lok.aktivna %} class="arhiva-storno"{% endif %}>
+          <td><span style="padding-left: {{ lok.dubina }}em">{% if lok.dubina %}<span class="arhiva-small">└ </span>{% endif %}{{ lok.naziv }}</span>{% if not lok.aktivna %} <span class="arhiva-badge muted">neaktivna</span>{% endif %}</td>
+          <td>{% if lok.elektronska %}<span class="arhiva-badge interni">{{ lok.get_vrsta_display }}</span>{% else %}{{ lok.get_vrsta_display }}{% endif %}</td>
+          <td>{{ lok.opis }}</td>
+          <td>{{ lok.broj_upisa }}</td>
+          <td class="text-nowrap">{% if moze_izmenu %}<a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:lokacija_izmena' lok.pk %}" title="Izmena"><i class="mdi mdi-pencil"></i></a>{% endif %}
+            {% if moze_novu %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'arhiva:lokacija_nova' %}?u={{ lok.pk }}" title="Dodaj unutar"><i class="mdi mdi-plus"></i></a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Lokacije još nisu unete. Počnite od prostorije (npr. „Arhiva, prizemlje”) ili uređaja (npr. „Lokalni server IMS”, „SEF – Ministarstvo finansija”).</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+{% endblock %}

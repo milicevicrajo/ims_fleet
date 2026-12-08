@@ -1,9 +1,10 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 
 from arhiva import oj
-from arhiva.models import Kategorija, Korespondent, Predmet, Smer
+from arhiva.models import Kategorija, Korespondent, Lokacija, Predmet, Smer, Stvaralac, UpisArhivskeKnjige
 
 DATUM = {"type": "date", "class": "form-control"}
 
@@ -206,3 +207,134 @@ class FilterKnjigeForm(forms.Form):
     def __init__(self, *args, oj_izbor=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.oj_izbor = list(oj_izbor)
+
+
+# ---------------------------------------------------------------- arhivska knjiga (K3)
+
+def _stil(polje):
+    vidzet = polje.widget
+    if isinstance(vidzet, forms.CheckboxInput):
+        vidzet.attrs.setdefault("class", "form-check-input")
+    elif isinstance(vidzet, forms.Select):
+        vidzet.attrs.setdefault("class", "form-select")
+    else:
+        vidzet.attrs.setdefault("class", "form-control")
+    return polje
+
+
+class IzborLokacije(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.puni_naziv}{' (uređaj)' if obj.elektronska else ''}"
+
+
+class IzborKategorije(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.redni_broj}. {obj.naziv[:90]} · {obj.rok_tekst}"
+
+
+class UpisArhivskeKnjigeForm(forms.Form):
+    """Rubrike arhivske knjige. Pravila (papir / el. materijal, zapisnik) i broj su u `services.arhivska_knjiga`."""
+
+    redni_broj = forms.IntegerField(required=False, min_value=1, label="Redni broj ranijeg upisa",
+                                    help_text="Samo za prepis upisa iz ranije knjige. Novi upis dobija broj sam.")
+
+    NEOBAVEZNA = ("rok_cuvanja", "kolicina", "jedinica", "format", "kapacitet_mb", "lokacija")
+
+    def __init__(self, *args, upis=None, **kwargs):
+        from arhiva.services import arhivska_knjiga as ak
+
+        podaci = args[0] if args else kwargs.get("data")
+        if upis is not None and podaci is None:
+            kwargs["initial"] = {k: getattr(upis, k) for k in ak.POLJA}
+        super().__init__(*args, **kwargs)
+        self.upis = upis
+        polja = forms.fields_for_model(UpisArhivskeKnjige, fields=ak.POLJA, widgets={
+            "datum_upisa": forms.DateInput(attrs=DATUM, format="%Y-%m-%d"),
+            "zapisnik_datum": forms.DateInput(attrs=DATUM, format="%Y-%m-%d"),
+            "sadrzaj": forms.Textarea(attrs={"rows": 2, "placeholder": "Vrsta materijala, npr. Ulazne fakture"}),
+            "primedba": forms.Textarea(attrs={"rows": 2}),
+            "nosac": forms.RadioSelect,
+        })
+        trenutna_kategorija = upis.kategorija_id if upis is not None else None
+        trenutna_lokacija = upis.lokacija_id if upis is not None else None
+        kategorije = (Kategorija.objects.filter(Q(verzija__aktivna=True, aktivna=True) | Q(pk=trenutna_kategorija))
+                      .select_related("grupa", "verzija").order_by("redni_broj"))
+        lokacije = Lokacija.objects.filter(Q(aktivna=True) | Q(pk=trenutna_lokacija))
+        polja["kategorija"] = IzborKategorije(queryset=kategorije, required=False,
+                                              label="Kategorija iz Liste", empty_label="— bez kategorije —")
+        polja["lokacija"] = IzborLokacije(queryset=lokacije.select_related("roditelj__roditelj__roditelj"),
+                                          required=False, label="Prostorija i polica / uređaj",
+                                          empty_label="— izaberite —")
+        for ime in self.NEOBAVEZNA:
+            polja[ime].required = False
+        polja["nosac"].widget.attrs = {}
+        for ime, polje in polja.items():
+            if ime != "nosac":
+                _stil(polje)
+        self.fields.update(polja)
+        _stil(self.fields["redni_broj"])
+        if upis is not None:
+            del self.fields["redni_broj"]
+        else:
+            self.initial.setdefault("datum_upisa", timezone.localdate())
+            self.initial.setdefault("godina_od", timezone.localdate().year - 1)
+            self.initial.setdefault("nosac", UpisArhivskeKnjige.Nosac.PAPIR)
+        self.lokacije = sorted(self.fields["lokacija"].queryset, key=lambda lok: lok.puni_naziv.lower())
+        self.fields["lokacija"].choices = [("", "— izaberite —")] + [
+            (lok.pk, self.fields["lokacija"].label_from_instance(lok)) for lok in self.lokacije]
+
+
+class FilterArhivskeKnjigeForm(forms.Form):
+    q = forms.CharField(required=False)
+    godina = forms.IntegerField(required=False, min_value=1900, max_value=2100)
+    status = forms.ChoiceField(required=False)
+    nosac = forms.ChoiceField(required=False)
+    po_strani = forms.TypedChoiceField(required=False, coerce=int, empty_value=None,
+                                       choices=[(n, n) for n in (10, 25, 50, 100)])
+
+    def __init__(self, *args, **kwargs):
+        from arhiva.services.arhivska_knjiga import STATUSI
+
+        super().__init__(*args, **kwargs)
+        self.fields["status"].choices = STATUSI
+        self.fields["nosac"].choices = [("", "Papir i elektronski")] + list(UpisArhivskeKnjige.Nosac.choices)
+
+
+class LokacijaForm(forms.ModelForm):
+    class Meta:
+        model = Lokacija
+        fields = ["vrsta", "naziv", "roditelj", "opis", "aktivna"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        moguci = Lokacija.objects.select_related("roditelj__roditelj__roditelj")
+        if self.instance.pk:
+            moguci = moguci.exclude(pk__in=self._potomci(self.instance))
+        self.fields["roditelj"] = IzborLokacije(queryset=moguci, required=False, label="Nalazi se u",
+                                                empty_label="— vrh (zgrada, prostorija, sistem) —")
+        self.fields["roditelj"].choices = [("", "— vrh (zgrada, prostorija, sistem) —")] + [
+            (lok.pk, self.fields["roditelj"].label_from_instance(lok))
+            for lok in sorted(moguci, key=lambda lok: lok.puni_naziv.lower())]
+        for polje in self.fields.values():
+            _stil(polje)
+
+    @staticmethod
+    def _potomci(lokacija):
+        ids, red = {lokacija.pk}, [lokacija.pk]
+        while red:
+            deca = list(Lokacija.objects.filter(roditelj_id__in=red).values_list("pk", flat=True))
+            red = [d for d in deca if d not in ids]
+            ids.update(red)
+        return ids
+
+
+class StvaralacForm(forms.ModelForm):
+    class Meta:
+        model = Stvaralac
+        fields = ["naziv", "sediste", "maticni_broj", "pib", "jbkjs", "ovlasceno_lice", "odgovorno_lice",
+                  "nadlezni_arhiv", "poslednji_raniji_broj"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for polje in self.fields.values():
+            _stil(polje)

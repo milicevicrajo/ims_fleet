@@ -1,0 +1,51 @@
+{% comment %}Štampa arhivske knjige (11 rubrika obrasca AK, uz primenjene filtere). Otvara se u novoj kartici.{% endcomment %}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <title>Arhivska knjiga{% if godina %} — {{ godina }}{% endif %} — štampa</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font: 9pt Arial, sans-serif; color: #111; margin: 0; }
+    h1 { font-size: 14pt; margin: 3mm 0 2mm; text-align: center; }
+    .stvaralac { font-size: 9pt; }
+    .podnaslov { color: #555; font-size: 8pt; margin-bottom: 3mm; text-align: center; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #555; padding: 2px 4px; vertical-align: top; text-align: left; }
+    th { background: #e8eef4; font-weight: bold; text-align: center; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    .broj { white-space: nowrap; font-weight: bold; }
+    .potpis { display: grid; grid-template-columns: 1fr 120px 1fr; margin-top: 12mm; font-size: 9pt; }
+    .dugmad { margin-bottom: 4mm; }
+    @media print { .dugmad { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="dugmad"><button type="button" onclick="window.print()">Štampaj</button></div>
+  <div class="stvaralac">
+    Stvaralac i imalac: <strong>{{ stvaralac.naziv }}</strong>{% if stvaralac.sediste %}, {{ stvaralac.sediste }}{% endif %}
+    {% if stvaralac.maticni_broj %} · Matični broj: {{ stvaralac.maticni_broj }}{% endif %}{% if stvaralac.pib %} · PIB: {{ stvaralac.pib }}{% endif %}
+  </div>
+  <h1>ARHIVSKA KNJIGA{% if godina %} — materijal nastao u {{ godina }}.{% endif %}</h1>
+  <div class="podnaslov">upisa: {{ upisi|length }} · odštampano {{ sada|date:"d.m.Y. H:i" }}</div>
+  <table>
+    <thead>
+      <tr>{% for r in rubrike %}<th>{{ r }}</th>{% endfor %}</tr>
+      <tr>{% for r in rubrike %}<th>{{ forloop.counter }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for u in upisi %}
+      <tr>{% for v in u.rubrike %}<td{% if forloop.first %} class="broj"{% endif %}>{{ v|linebreaksbr }}</td>{% endfor %}</tr>
+    {% empty %}
+      <tr><td colspan="11">Nema upisa.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="potpis">
+    <div>U ____________________, dana ______________</div>
+    <div>M.P.</div>
+    <div>Ovlašćeno lice<br><br>______________________________<br>{{ stvaralac.ovlasceno_lice }}</div>
+  </div>
+</body>
+</html>

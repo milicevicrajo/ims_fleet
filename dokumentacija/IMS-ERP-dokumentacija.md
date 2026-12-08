@@ -248,8 +248,9 @@
     - [4. Lista kategorija [P]](#4-lista-kategorija-p)
     - [5. Uvoz delovodnika iz Kancelarka [P]](#5-uvoz-delovodnika-iz-kancelarka-p)
     - [6. Adresar [P]](#6-adresar-p)
-    - [7. Šta još ne postoji](#7-šta-još-ne-postoji)
-    - [8. Fajlovi](#8-fajlovi)
+    - [7. Arhivska knjiga [P]](#7-arhivska-knjiga-p)
+    - [8. Šta još ne postoji](#8-šta-još-ne-postoji)
+    - [9. Fajlovi](#9-fajlovi)
 - [3.11a. Arhiva — plan implementacije (važeći plan)](#311a-arhiva--plan-implementacije-važeći-plan)
     - [0. Ukratko](#0-ukratko)
     - [1. Pre početka: šta pribaviti i šta odlučiti](#1-pre-početka-šta-pribaviti-i-šta-odlučiti)
@@ -5773,6 +5774,9 @@ Elektronski delovodnik počinje 01.01.2028. (pomereno sa 01.01.2027, revizija pl
 > glavni fajl i prilozi), izmena upisa, podbroj sa fajlom, storno, istorija upisa, Adresar, nova i probna knjiga,
 > štampa knjige; prava po O-11 (odeljak 6). Probni rad ide na **probnoj knjizi**, jer je delovodnik 2026 uvezen i samo
 > za čitanje.
+>
+> **Faza K3 (kod 08.12.2026.):** arhivska knjiga po obrascu AK (11 rubrika), lokacije, podaci o stvaraocu, štampa,
+> izvoz u Excel i PDF prepis (odeljak 7). Cilj: prepis za 2026. spreman pre 30.04.2027.
 
 | Ekran | Adresa | Šta radi |
 |---|---|---|
@@ -5784,13 +5788,17 @@ Elektronski delovodnik počinje 01.01.2028. (pomereno sa 01.01.2027, revizija pl
 | Izmena upisa | `/arhiva/predmeti/<id>/izmena/` | Predmet, firme, klasifikaciona oznaka, napomena. **Broj, datum i OJ se ne menjaju** — pogrešni se ispravljaju stornom i novim upisom. Svaka izmena ide u istoriju kao „staro → novo”. |
 | **Adresar** | `/arhiva/adresar/` | Kao u Kancelarku: naziv, mesto, adresa, e-adresa, PIB, napomena, „nudi se pri zavođenju”; broj upisa u delovodniku. Pretraga latinicom i ćirilicom. Nova firma i izmena. Promena naziva ne menja upise (u njima je naziv tekst). |
 | **Lista kategorija** | `/arhiva/kategorije/` | Šifarnik sa rokovima čuvanja, po verziji. Filteri po grupi i vrsti roka. Duplikati su označeni i ne nude se pri izboru. |
+| **Arhivska knjiga** | `/arhiva/arhivska-knjiga/` | Kao u Kancelarku: 11 rubrika obrasca AK. Okvir sa sledećim rednim brojem i rokom prepisa (30.04.). Filteri: pretraga, godina nastanka, status (spremni za izlučivanje, treba poslati arhivu, poslato arhivu, uništeno), nosač; 10/25/50/100 po strani. **Štampaj** (nova kartica), **Izvoz u Excel** i **PDF prepis** (nova kartica) uz primenjene filtere. Odeljak 7. |
+| Novi upis / izmena | `/arhiva/arhivska-knjiga/upis/`, `/arhiva/arhivska-knjiga/<id>/` | Rubrike u tri dela: materijal (2–7, kategorija iz Liste popunjava 5–7), količina i lokacija (8–9, prema nosaču), zapisnik i primedba (10–11). „Sačuvaj i upiši sledeći”. Redni broj se ne menja. |
+| Podešavanja arhivske knjige | `/arhiva/arhivska-knjiga/podesavanja/` | Podaci o stvaraocu (zaglavlje prepisa: naziv, sedište, matični broj, PIB, JBKJS, ovlašćeno i odgovorno lice, nadležni arhiv) i poslednji redni broj ranije knjige. |
+| **Lokacije** | `/arhiva/lokacije/` | Kao „Fizičke lokacije” u Kancelarku: stablo prostorija → regal → polica → pozicija i uređaji za elektronski materijal; broj upisa po lokaciji. Lokacija se ne briše, isključuje se. |
 
 Dozvole su imena ruta. Postaju stvarne posle `manage.py sync_permission_codes`, a Uprava ih dobija automatski.
 
 | Ko | Dozvole |
 |---|---|
 | Svi koji pregledaju (obuhvat po registru) | `arhiva:delovodnik` (knjige, pregled knjige, izvoz, štampa), `arhiva:predmet_detail` (detalj i fajlovi upisa), `arhiva:kategorije` |
-| **Samo arhivar** (O-11: delovodnik menja samo arhivska služba) — uloga **„Arhiva – arhivista”** (`arhiva-arhivista`, `arhiva/dozvole.py`), koju `sync_permission_codes` održava sa svim kodovima modula (napravljena u IMS_ERP 08.12.2026.); korisnicima je dodeljuje administrator, uz dodelu cele firme | `arhiva:pisarnica` (Zavedi dokument), `arhiva:predmet_izmena`, `arhiva:akt_add`, `arhiva:prilog_dodaj`, `arhiva:predmet_storniraj`, `arhiva:knjiga_nova`, `arhiva:adresar`, `arhiva:adresar_novi`, `arhiva:adresar_izmena` |
+| **Samo arhivar** (O-11: delovodnik menja samo arhivska služba) — uloga **„Arhiva – arhivista”** (`arhiva-arhivista`, `arhiva/dozvole.py`), koju `sync_permission_codes` održava sa svim kodovima modula (napravljena u IMS_ERP 08.12.2026.); korisnicima je dodeljuje administrator, uz dodelu cele firme | `arhiva:pisarnica` (Zavedi dokument), `arhiva:predmet_izmena`, `arhiva:akt_add`, `arhiva:prilog_dodaj`, `arhiva:predmet_storniraj`, `arhiva:knjiga_nova`, `arhiva:adresar`, `arhiva:adresar_novi`, `arhiva:adresar_izmena`; arhivska knjiga: `arhiva:arhivska_knjiga` (pregled, štampa, izvoz, prepis), `arhiva:arhivska_knjiga_upis`, `arhiva:arhivska_knjiga_izmena`, `arhiva:arhivska_knjiga_podesavanja`, `arhiva:lokacije`, `arhiva:lokacija_nova`, `arhiva:lokacija_izmena` |
 
 Rute `arhiva:knjiga` i `arhiva:prilog` traže `arhiva:delovodnik` odnosno `arhiva:predmet_detail`, a predlozi iz
 Adresara (`arhiva:adresar_predlozi`) `arhiva:pisarnica` ili `arhiva:predmet_izmena` — njih ne treba dodeljivati.
@@ -5885,24 +5893,48 @@ firme kao tekst; adresar služi za izbor pri zavođenju i, kasnije, za slanje (e
 - Predlozi pri zavođenju: svaka reč upita, latinicom ili ćirilicom; prvo nazivi koji počinju upitom. Firma označena
   da se ne nudi ostaje u adresaru i u upisima.
 
-### 7. Šta još ne postoji
+### 7. Arhivska knjiga [P]
 
-Arhivska knjiga (K3), potpisivanje i slanje (K4), spajanje istih firmi u Adresaru, štampa prijemnog štambilja,
+Faza K3 (faza 6a iz plana). Modeli `UpisArhivskeKnjige`, `Lokacija`, `Stvaralac`, `BrojacArhivskeKnjige`; servis
+`arhiva/services/arhivska_knjiga.py` (ekrani samo prikazuju). Upisuje se **kategorija materijala, ne pojedinačni
+dokument**; ista kategorija ima dva reda kada postoji i na papiru i u elektronskom obliku.
+
+| Pravilo | Kako radi |
+|---|---|
+| Rubrike | Redni broj · Datum upisa · Godina nastanka · Sadržaj · Klasifikaciona oznaka · Rok čuvanja · Broj saglasnosti na listu kategorija · Količina dokumentarnog materijala · Prostorije i police/uređaji za skladištenje sa lokacijom · Broj i datum zapisnika · Primedba. Tekst svih 11 rubrika daje jedna funkcija (`rubrike()`), pa su ekran, štampa, Excel i PDF isti. |
+| Redni broj | Jedna knjiga za sve godine: broj se **nastavlja iz godine u godinu** (pravilnik čl. 43). Daje ga samo servis, preko zaključanog brojača (`select_for_update`), bez `MAX()+1`; jedinstvenost broja je druga linija zaštite. Broj se ne menja i upis se ne briše. |
+| Nastavak ranije knjige | U Podešavanjima se upisuje poslednji redni broj ranije knjige (papir ili Kancelarko); prvi upis u aplikaciji dobija sledeći. Raniji upisi se mogu prepisati sa svojim brojem (samo do tog broja, svaki jednom), bez pomeranja niza. Broj ranije knjige se više ne menja kada aplikacija da prvi broj, i ne sme biti manji od već prepisanih. |
+| Kategorija iz Liste | Nije obavezna. Kada je izabrana, prazne rubrike 5–7 popunjava iz Liste: klasifikaciona oznaka grupe, rok kako piše u Listi (i rok u godinama ili „trajno”), broj i datum saglasnosti aktivne verzije Liste. Arhivar ih može promeniti. |
+| Papir | Rubrika 8: broj jedinica i jedinica (registrator, fascikla, kutija, knjiga, svežanj), npr. „12 registratora”; dužni metri samo dodatno (O-29). Rubrika 9: prostorija i polica iz Lokacija i/ili tekst („kutije 1–12”). Obavezni su broj jedinica i lokacija. |
+| Elektronski | Rubrika 8: format i memorijski kapacitet u MB (i broj dokumenata, nije obavezan), npr. „PDF, XML, 350,5 MB, 4120 dok.”. Rubrika 9: uređaj (lokalni server, rezervni disk, spoljni sistem kao SEF). Obavezni su format, MB i uređaj (Pravilnik o obrascu arhivske knjige, Sl. glasnik 34/22). |
+| Zapisnik | Rubrika 10 se upisuje izmenom upisa, posle uništenja (izlučivanja) ili predaje arhivu: vrsta, broj i datum zajedno. |
+| Statusi (filteri) | **Spremni za izlučivanje**: rok u godinama istekao — poslednja godina nastanka + rok < tekuća godina (materijal iz 2014. sa rokom 10 godina spreman je od 2025.), bez zapisnika. **Treba poslati arhivu**: trajni materijal posle 30 godina od nastanka (čl. 52), bez zapisnika. **Poslato arhivu** i **Uništeno**: po vrsti zapisnika. Filteri samo pokazuju; o izlučivanju odlučuje arhivar. |
+| Prepis | Filter „Godina nastanka” bira upise čiji period obuhvata godinu; „PDF prepis” daje A4 položeno: zaglavlje stvaraoca, „PREPIS ARHIVSKE KNJIGE ZA GGGG. GODINU”, „Dostavlja se: <nadležni arhiv>”, 11 numerisanih rubrika (zaglavlje se ponavlja na svakoj strani), mesto, datum, M.P. i ovlašćeno lice. Font je Arial iz Windowsa (latinica i ćirilica); drugi se zadaje sa `ARHIVA_PDF_FONT` i `ARHIVA_PDF_FONT_BOLD`. Excel ima red sa nazivima i red sa brojevima 11 rubrika. |
+
+**Nije urađeno (čeka odgovore):** uvoz ranijih upisa iz Kancelarka — arhivska knjiga je tamo prazna (K-6), pa se za
+sada upisuje samo poslednji raniji broj, a raniji upisi se po potrebi prepisuju ručno; format za eArhiv (O-17);
+podsetnik `podsetnik_arhivske_knjige` (01.03. i 15.04.) — zamenjuje ga okvir sa rokom na ekranu; veza sa arhivskim
+jedinicama i predmetima (faza 6).
+
+### 8. Šta još ne postoji
+
+Potpisivanje i slanje (K4), spajanje istih firmi u Adresaru, štampa prijemnog štambilja,
 dostavne knjige i potvrda prijema, Moji predmeti, završetak predmeta sa obaveznom
 kategorijom, otprema (P-3), veze sa dokumentima drugih modula, prelazak brojača zahteva iz Kadrova na arhivu,
 elektronska overa, izlučivanje i ekran za zaključenje knjige. Redosled je u planu (odeljak 1.00, faze K1–K4).
 
 ---
 
-### 8. Fajlovi
+### 9. Fajlovi
 
 | Šta | Gde |
 |---|---|
-| Modeli | `arhiva/models.py`: `VerzijaListe`, `GrupaKategorija`, `Kategorija`, `EvidencionaKnjiga`, `BrojacKnjige`, `Predmet`, `Akt`, `Korespondent`, `Prilog`, `IstorijaUpisa` (tabele `arhiva_*`) |
+| Modeli | `arhiva/models.py`: `VerzijaListe`, `GrupaKategorija`, `Kategorija`, `EvidencionaKnjiga`, `BrojacKnjige`, `Predmet`, `Akt`, `Korespondent`, `Prilog`, `IstorijaUpisa`, `Lokacija`, `Stvaralac`, `BrojacArhivskeKnjige`, `UpisArhivskeKnjige` (tabele `arhiva_*`) |
 | Broj, podbroj, storno, zaključenje | `arhiva/services/delovodnik.py` |
 | Uvoz iz Kancelarka i izvoz u istom obliku | `arhiva/services/kancelarko.py`, komanda `import_delovodnik_kancelarko` |
 | Fajlovi upisa (provera, snimanje, isti fajl) | `arhiva/services/prilozi.py`; model `Prilog`, skladište `SkladisteArhive` |
 | Adresar | `arhiva/services/adresar.py`, komanda `popuni_adresar` |
+| Arhivska knjiga: broj, pravila papir/el., rubrike, filteri, Excel i PDF prepis | `arhiva/services/arhivska_knjiga.py` |
 | Pretraga nezavisna od pisma | `arhiva/pretraga.py` |
 | Lista: čitanje, provera, uvoz, izveštaj | `arhiva/services/lista.py`, komanda `import_lista_kategorija` |
 | Obuhvat | `arhiva/access.py` |
@@ -6130,7 +6162,7 @@ Fajlova u izvozu nema. Ako se u Kancelarku ipak prilažu, preuzimaju se posebno 
 |---|---|---|
 | K1 | Izmene modela, uvoz 2025. i 2026., Knjige dokumenata i Pregled knjige (samo čitanje), izvoz u Excel | izvoz iz aplikacije je isti kao izvoz iz Kancelarka — **gotovo 08.12.2026.: 2025. i 2026. uvezeni u IMS_ERP, izvoz isti kao iz Kancelarka** (3.11, odeljak 5) |
 | K2 | Zavođenje: Zavedi dokument, Adresar, fajlovi, štampa, podbroj, storno, prava (O-11) | probni rad na probnoj knjizi — **kod gotov 08.12.2026.** (3.11, odeljci 1, 2 i 6); probni rad čeka |
-| K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. |
+| K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. — **kod gotov 08.12.2026.** (3.11, odeljak 7): 11 rubrika, lokacije, stvaralac, štampa, Excel, PDF prepis; uvoz ranijih upisa čeka K-6 |
 | K4 | Potpisivanje i slanje | probni rad sa potpisnikom |
 | Prelazak | poslednji uvoz tekuće godine iz Kancelarka, zatim zavođenje u aplikaciji od sledećeg broja | služba zavodi samo u aplikaciji |
 

@@ -798,3 +798,245 @@ class UlogaArhivistaTests(TestCase):
         for kod in ("arhiva:pisarnica", "arhiva:predmet_izmena", "arhiva:prilog_dodaj", "arhiva:knjiga_nova",
                     "arhiva:adresar", "arhiva:delovodnik"):
             self.assertIn(kod, kodovi)
+
+
+# ---------------------------------------------------------------- arhivska knjiga (K3)
+
+class ArhivskaKnjigaMixin:
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from arhiva.models import GrupaKategorija, Lokacija
+
+        cls.ko = get_user_model().objects.create_user("arhivista", password="x")
+        cls.verzija = VerzijaListe.objects.create(naziv="Lista 2023", aktivna=True, broj_saglasnosti="02-1234/23",
+                                                  datum_saglasnosti=datetime.date(2023, 3, 10))
+        grupa = GrupaKategorija.objects.create(verzija=cls.verzija, redosled=1, klasifikaciona_oznaka="50",
+                                               naziv="Finansije")
+        cls.fakture = Kategorija.objects.create(verzija=cls.verzija, grupa=grupa, redni_broj=12, naziv="Ulazne fakture",
+                                                rok_tekst="10 godina", rok_godina=10)
+        cls.statut = Kategorija.objects.create(verzija=cls.verzija, grupa=grupa, redni_broj=1, naziv="Statut",
+                                               rok_tekst="trajno", trajno=True)
+        cls.arhiva = Lokacija.objects.create(naziv="Arhiva, prizemlje")
+        cls.regal = Lokacija.objects.create(naziv="Regal 2", vrsta=Lokacija.Vrsta.REGAL, roditelj=cls.arhiva)
+        cls.polica = Lokacija.objects.create(naziv="Polica 3", vrsta=Lokacija.Vrsta.POLICA, roditelj=cls.regal)
+        cls.server = Lokacija.objects.create(naziv="Lokalni server IMS", vrsta=Lokacija.Vrsta.UREDJAJ)
+
+    def papir(self, **polja):
+        from arhiva.services import arhivska_knjiga
+
+        podaci = dict(datum_upisa=datetime.date(2026, 3, 1), godina_od=2025, sadrzaj="Ulazne fakture",
+                      kategorija=self.fakture, nosac="papir", kolicina=12, jedinica="registrator", lokacija=self.polica)
+        podaci.update(polja)
+        return arhivska_knjiga.upisi(ko=self.ko, **podaci)
+
+    def elektronski(self, **polja):
+        podaci = dict(nosac="elektronski", kolicina=None, jedinica="", lokacija=self.server, format="PDF, XML",
+                      kapacitet_mb="350.50", broj_fajlova=4120)
+        podaci.update(polja)
+        return self.papir(**podaci)
+
+
+class ArhivskaKnjigaTests(ArhivskaKnjigaMixin, TestCase):
+    def test_redni_broj_se_nastavlja_iz_godine_u_godinu(self):
+        from arhiva.models import Stvaralac
+        from arhiva.services import arhivska_knjiga
+
+        stvaralac = Stvaralac.podaci()
+        stvaralac.poslednji_raniji_broj = 57
+        arhivska_knjiga.sacuvaj_stvaraoca(stvaralac, ko=self.ko)
+        self.assertEqual(arhivska_knjiga.sledeci_broj(), 58)
+        prvi = self.papir(godina_od=2025)
+        drugi = self.papir(godina_od=2026, datum_upisa=datetime.date(2027, 3, 1))
+        self.assertEqual((prvi.redni_broj, drugi.redni_broj), (58, 59))
+        # raniji upis se prepisuje sa svojim brojem i ne pomera niz
+        raniji = self.papir(godina_od=2019, redni_broj=40)
+        self.assertEqual((raniji.redni_broj, self.papir().redni_broj), (40, 60))
+        with self.assertRaises(ValidationError):
+            self.papir(redni_broj=40)  # već upisan
+        with self.assertRaises(ValidationError):
+            self.papir(redni_broj=70)  # nije raniji broj
+        stvaralac.poslednji_raniji_broj = 100
+        with self.assertRaises(ValidationError):
+            arhivska_knjiga.sacuvaj_stvaraoca(stvaralac, ko=self.ko)  # aplikacija je već dala 58–60
+
+    def test_poslednji_raniji_broj_ne_ispod_prepisanih(self):
+        from arhiva.models import Stvaralac
+        from arhiva.services import arhivska_knjiga
+
+        stvaralac = Stvaralac.podaci()
+        stvaralac.poslednji_raniji_broj = 50
+        arhivska_knjiga.sacuvaj_stvaraoca(stvaralac, ko=self.ko)
+        self.papir(redni_broj=45)
+        stvaralac.poslednji_raniji_broj = 40
+        with self.assertRaises(ValidationError):
+            arhivska_knjiga.sacuvaj_stvaraoca(stvaralac, ko=self.ko)
+        stvaralac.poslednji_raniji_broj = 60
+        arhivska_knjiga.sacuvaj_stvaraoca(stvaralac, ko=self.ko)
+        self.assertEqual(self.papir().redni_broj, 61)
+
+    def test_papir_trazi_broj_jedinica_i_lokaciju(self):
+        with self.assertRaises(ValidationError) as greska:
+            self.papir(kolicina=None, jedinica="", lokacija=None)
+        self.assertEqual(set(greska.exception.message_dict), {"kolicina", "jedinica", "lokacija"})
+        with self.assertRaises(ValidationError) as greska:
+            self.papir(lokacija=self.server)
+        self.assertIn("ne uređaj", greska.exception.message_dict["lokacija"][0])
+        self.assertEqual(self.papir(lokacija=None, lokacija_opis="Arhiva, kutije 1–12").lokacija_opis,
+                         "Arhiva, kutije 1–12")
+
+    def test_elektronski_trazi_format_mb_i_uredjaj(self):
+        with self.assertRaises(ValidationError) as greska:
+            self.elektronski(format="", kapacitet_mb=None, lokacija=None)
+        self.assertEqual(set(greska.exception.message_dict), {"format", "kapacitet_mb", "lokacija"})
+        with self.assertRaises(ValidationError) as greska:
+            self.elektronski(lokacija=self.polica)
+        self.assertIn("izaberite uređaj", greska.exception.message_dict["lokacija"][0])
+        upis = self.elektronski(kolicina=5)
+        self.assertIsNone(upis.kolicina)  # papirna polja se brišu kod el. upisa
+
+    def test_rubrike_i_predlog_iz_kategorije(self):
+        from arhiva.services import arhivska_knjiga
+
+        upis = self.papir(godina_od=2020, godina_do=2025, duzni_metri="1.20", primedba="Iz podruma")
+        self.assertEqual((upis.klasifikaciona_oznaka, upis.rok_cuvanja, upis.rok_godina, upis.broj_saglasnosti),
+                         ("50", "10 godina", 10, "br. 02-1234/23 od 10.03.2023."))
+        self.assertEqual(arhivska_knjiga.rubrike(upis), [
+            str(upis.redni_broj), "01.03.2026.", "2020–2025", "Ulazne fakture", "50", "10 godina",
+            "br. 02-1234/23 od 10.03.2023.", "12 registratora, 1,2 d/m", "Arhiva, prizemlje › Regal 2 › Polica 3", "",
+            "Iz podruma"])
+        el = self.elektronski()
+        self.assertEqual(arhivska_knjiga.rubrike(el)[7:9], ["PDF, XML, 350,5 MB, 4120 dok.", "Lokalni server IMS"])
+        self.assertEqual(arhivska_knjiga.kolicina_tekst(self.papir(kolicina=1, jedinica="fascikla")), "1 fascikla")
+        self.assertEqual(arhivska_knjiga.kolicina_tekst(self.papir(kolicina=3, jedinica="fascikla")), "3 fascikle")
+        self.assertEqual(arhivska_knjiga.kolicina_tekst(self.papir(kolicina=11, jedinica="kutija")), "11 kutija")
+
+    def test_zapisnik_i_filteri_po_statusu(self):
+        from arhiva.models import UpisArhivskeKnjige
+        from arhiva.services import arhivska_knjiga
+
+        stara = self.papir(godina_od=2014)  # rok 10 godina istekao krajem 2024.
+        nova = self.papir(godina_od=2025)
+        trajna = self.papir(godina_od=1990, kategorija=self.statut, sadrzaj="Statut")
+        sve = UpisArhivskeKnjige.objects.all()
+        self.assertEqual(list(arhivska_knjiga.po_statusu(sve, "izlucivanje", godina=2026)), [stara])
+        self.assertEqual(list(arhivska_knjiga.po_statusu(sve, "predaja", godina=2026)), [trajna])
+        with self.assertRaises(ValidationError):
+            arhivska_knjiga.izmeni(stara, ko=self.ko, zapisnik_broj="7")  # bez vrste i datuma
+        arhivska_knjiga.izmeni(stara, ko=self.ko, zapisnik_vrsta="unistenje", zapisnik_broj="7",
+                               zapisnik_datum=datetime.date(2026, 5, 4))
+        self.assertEqual(list(arhivska_knjiga.po_statusu(sve, "izlucivanje", godina=2026)), [])
+        self.assertEqual(list(arhivska_knjiga.po_statusu(sve, "unisteno")), [stara])
+        self.assertEqual(arhivska_knjiga.rubrike(UpisArhivskeKnjige.objects.get(pk=stara.pk))[9],
+                         "br. 7 od 04.05.2026. (uništenje)")
+        self.assertEqual(list(arhivska_knjiga.za_godinu(sve, 2025)), [nova])
+
+    def test_izvoz_ima_11_rubrika_obrasca_ak(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        from arhiva.models import UpisArhivskeKnjige
+        from arhiva.services import arhivska_knjiga
+
+        self.papir()
+        self.elektronski()
+        ws = load_workbook(io.BytesIO(arhivska_knjiga.izvoz_xlsx(UpisArhivskeKnjige.objects.all()))).active
+        redovi = list(ws.iter_rows(values_only=True))
+        self.assertEqual(redovi[0], arhivska_knjiga.RUBRIKE)
+        self.assertEqual(len(redovi[0]), 11)
+        self.assertEqual(redovi[1], tuple(range(1, 12)))
+        self.assertEqual(len(redovi), 4)
+        self.assertEqual(redovi[3][7], "PDF, XML, 350,5 MB, 4120 dok.")
+
+    def test_pdf_prepis(self):
+        from pypdf import PdfReader
+
+        from arhiva.models import UpisArhivskeKnjige
+        from arhiva.services import arhivska_knjiga
+
+        self.papir(sadrzaj="Улазне фактуре")  # ćirilica
+        sadrzaj = arhivska_knjiga.prepis_pdf(UpisArhivskeKnjige.objects.all(), godina=2025)
+        self.assertTrue(sadrzaj.startswith(b"%PDF"))
+        import io
+        tekst = PdfReader(io.BytesIO(sadrzaj)).pages[0].extract_text()
+        self.assertIn("PREPIS ARHIVSKE KNJIGE ZA 2025. GODINU", tekst)
+        self.assertIn("Улазне фактуре", tekst)
+        self.assertIn("Prostorije i police/uređaji", tekst)
+
+
+class EkraniArhivskeKnjigeTests(ArhivskaKnjigaMixin, TestCase):
+    KODOVI = ("arhiva:arhivska_knjiga", "arhiva:arhivska_knjiga_upis", "arhiva:arhivska_knjiga_izmena",
+              "arhiva:arhivska_knjiga_podesavanja", "arhiva:lokacije", "arhiva:lokacija_nova", "arhiva:lokacija_izmena")
+
+    def setUp(self):
+        self.ko.roles.add(uloga("arhiva-arhivista", *self.KODOVI))
+        self.client.force_login(self.ko)
+
+    def test_upis_kroz_ekran_i_pregled(self):
+        from arhiva.models import UpisArhivskeKnjige
+
+        forma = self.client.get(reverse("arhiva:arhivska_knjiga_upis"))
+        self.assertContains(forma, "Upis dobija redni broj <strong>1</strong>")
+        self.assertContains(forma, "ak-kategorije")
+        podaci = {"datum_upisa": "2026-03-01", "godina_od": "2025", "sadrzaj": "Ulazne fakture",
+                  "kategorija": str(self.fakture.pk), "nosac": "papir", "kolicina": "12", "jedinica": "registrator",
+                  "lokacija": str(self.polica.pk)}
+        odgovor = self.client.post(reverse("arhiva:arhivska_knjiga_upis"), podaci, follow=True)
+        self.assertContains(odgovor, "Upisano pod rednim brojem 1")
+        self.assertContains(odgovor, "12 registratora")
+        self.assertEqual(UpisArhivskeKnjige.objects.get().rok_cuvanja, "10 godina")
+        greska = self.client.post(reverse("arhiva:arhivska_knjiga_upis"), {**podaci, "nosac": "elektronski"})
+        self.assertEqual(greska.status_code, 400)
+        self.assertContains(greska, "unesite format", status_code=400)
+        self.assertContains(greska, "izaberite uređaj", status_code=400)
+
+    def test_izmena_upisuje_zapisnik(self):
+        upis = self.papir(godina_od=2014)
+        forma = self.client.get(reverse("arhiva:arhivska_knjiga_izmena", args=[upis.pk]))
+        self.assertContains(forma, 'value="Ulazne fakture"', count=0)  # sadržaj je u textarea
+        self.assertContains(forma, "Ulazne fakture")
+        podaci = {"datum_upisa": "2026-03-01", "godina_od": "2014", "sadrzaj": "Ulazne fakture", "nosac": "papir",
+                  "kolicina": "12", "jedinica": "registrator", "lokacija": str(self.polica.pk),
+                  "rok_cuvanja": "10 godina", "rok_godina": "10", "zapisnik_vrsta": "unistenje",
+                  "zapisnik_broj": "7", "zapisnik_datum": "2026-05-04"}
+        odgovor = self.client.post(reverse("arhiva:arhivska_knjiga_izmena", args=[upis.pk]), podaci, follow=True)
+        self.assertContains(odgovor, "Sačuvane su izmene upisa 1")
+        self.assertContains(self.client.get(reverse("arhiva:arhivska_knjiga"), {"status": "unisteno"}),
+                            "br. 7 od 04.05.2026. (uništenje)")
+
+    def test_izvozi_i_stampa(self):
+        self.papir()
+        url = reverse("arhiva:arhivska_knjiga")
+        pregled = self.client.get(url)
+        for tekst in ("Broj saglasnosti na listu kategorija", "izvoz=xlsx\" download", "izvoz=pdf\" target=\"_blank\"",
+                      "izvoz=stampa\" target=\"_blank\""):
+            self.assertContains(pregled, tekst)
+        xlsx = self.client.get(url, {"izvoz": "xlsx", "godina": "2025"})
+        self.assertIn('filename="arhivska_knjiga_2025.xlsx"', xlsx["Content-Disposition"])
+        pdf_ = self.client.get(url, {"izvoz": "pdf", "godina": "2025"})
+        self.assertEqual(pdf_["Content-Type"], "application/pdf")
+        self.assertContains(self.client.get(url, {"izvoz": "stampa"}), "ARHIVSKA KNJIGA")
+
+    def test_podesavanja_i_lokacije(self):
+        from arhiva.models import Lokacija, Stvaralac
+
+        odgovor = self.client.post(reverse("arhiva:arhivska_knjiga_podesavanja"), {
+            "naziv": "Institut IMS", "sediste": "Beograd", "poslednji_raniji_broj": "57",
+            "nadlezni_arhiv": "Državni arhiv Srbije"}, follow=True)
+        self.assertContains(odgovor, "Sledeći redni broj: <strong>58</strong>")
+        self.assertEqual(Stvaralac.podaci().sediste, "Beograd")
+        self.client.post(reverse("arhiva:lokacija_nova"), {"vrsta": "polica", "naziv": "Polica 4",
+                                                            "roditelj": str(self.regal.pk), "aktivna": "on"})
+        self.assertEqual(Lokacija.objects.get(naziv="Polica 4").puni_naziv, "Arhiva, prizemlje › Regal 2 › Polica 4")
+        # lokacija ne može biti u sopstvenom potomku
+        greska = self.client.post(reverse("arhiva:lokacija_izmena", args=[self.arhiva.pk]),
+                                  {"vrsta": "prostorija", "naziv": "Arhiva", "roditelj": str(self.polica.pk)})
+        self.assertEqual(greska.status_code, 400)
+        spisak = self.client.get(reverse("arhiva:lokacije"))
+        self.assertContains(spisak, "Lokalni server IMS")
+
+    def test_bez_dozvole(self):
+        drugi = get_user_model().objects.create_user("drugi", password="x")
+        self.client.force_login(drugi)
+        self.assertEqual(self.client.get(reverse("arhiva:arhivska_knjiga")).status_code, 403)
