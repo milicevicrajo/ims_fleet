@@ -14,9 +14,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from arhiva.access import predmeti
-from arhiva.models import EvidencionaKnjiga, Kategorija, Korespondent, Predmet, VerzijaListe
+from arhiva.models import EvidencionaKnjiga, Kategorija, Predmet, VerzijaListe
 from arhiva.pretraga import normalizuj
-from arhiva.services import adresar, delovodnik, kancelarko, lista
+from arhiva.services import delovodnik, kancelarko, lista, partneri
 from core.models import PermissionCode, Role, RolePermission
 from organizacija.models import DodelaUloge, OrgNode, OrgNodeVersion
 
@@ -538,7 +538,7 @@ class PregledKnjigeTests(RegistarMixin, TestCase):
         self.assertContains(odgovor, "Uvezena iz Kancelarka")
 
 
-# ------------------------------------------------------------------- zavođenje, adresar, fajlovi (K2)
+# ------------------------------------------------------------------- zavođenje, firme, fajlovi (K2)
 
 def pdf(naziv="dopis.pdf", sadrzaj=b"%PDF-1.4 dopis"):
     from django.core.files.uploadedfile import SimpleUploadedFile
@@ -576,31 +576,30 @@ class ZavodjenjeTests(RegistarMixin, SkladisteMixin, TestCase):
         with self.assertRaises(ValidationError):
             self.zavedi(knjiga=uvezena, datum=datetime.date(2024, 5, 5))
 
-    def test_smer_iz_firmi_i_adresar(self):
+    def test_smer_iz_firmi(self):
+        from ugovori.models import Partner
+
         ulazni = self.zavedi(korespondent="", prijem_firma="  ПУТЕВИ   СРБИЈЕ ")
         izlazni = self.zavedi(korespondent="", prijem_firma="", slanje_firma="Grad Čačak")
         interni = self.zavedi(korespondent="", prijem_firma="431")
         self.assertEqual((ulazni.smer, izlazni.smer, interni.smer), ("ulazni", "izlazni", "interni"))
         self.assertEqual(ulazni.prijem_firma, "ПУТЕВИ СРБИЈЕ")
-        self.assertEqual(sorted(Korespondent.objects.values_list("naziv", flat=True)), ["Grad Čačak", "ПУТЕВИ СРБИЈЕ"])
-        self.assertEqual(adresar.predlozi("putevi"), ["ПУТЕВИ СРБИЈЕ"])
-        self.assertEqual(adresar.predlozi("cacak"), ["Grad Čačak"])
+        self.assertFalse(Partner.objects.exists())  # Arhiva ne upisuje u šifarnik partnera
 
-    def test_popuni_adresar(self):
-        knjiga = delovodnik.knjiga_za(2025)
-        for broj, (prijem, slanje) in enumerate([("ЕПС", ""), ("431", "НИС"), ("ЕПС", "")], start=1):
-            Predmet.objects.create(knjiga=knjiga, osnovni_broj=broj, delovodni_broj=str(broj), naslov="x",
-                                   datum_zavodjenja=datetime.date(2025, 1, 1), prijem_firma=prijem, slanje_firma=slanje)
-        from io import StringIO
+    def test_predlozi_iz_sifarnika_partnera(self):
+        from ugovori.models import Partner
 
-        izlaz = StringIO()
-        call_command("popuni_adresar", "--dry-run", stdout=izlaz)
-        self.assertIn("novih naziva 2", izlaz.getvalue())
-        self.assertFalse(Korespondent.objects.exists())
-        call_command("popuni_adresar", stdout=StringIO())
-        self.assertEqual(sorted(Korespondent.objects.values_list("naziv", flat=True)), ["ЕПС", "НИС"])
-        self.assertEqual(adresar.popuni_iz_delovodnika(), 0)  # ponovo — ništa novo
-        self.assertEqual(adresar.broj_upisa(["ЕПС"]), {"ЕПС": 2})
+        Partner.objects.create(name="PUTEVI SRBIJE JP", city="Beograd", pib="100000001")
+        Partner.objects.create(name="Putevi Užice doo", city="Užice")
+        Partner.objects.create(name="Putevi stari", is_active=False)
+        Partner.objects.create(name="Grad Čačak", email="pisarnica@cacak.example")
+        self.assertEqual([p["naziv"] for p in partneri.predlozi("putevi")], ["PUTEVI SRBIJE JP", "Putevi Užice doo"])
+        self.assertEqual(partneri.predlozi("putevi srbije"), [{"naziv": "PUTEVI SRBIJE JP", "opis": "Beograd · PIB 100000001"}])
+        self.assertEqual([p["naziv"] for p in partneri.predlozi("ужице")], ["Putevi Užice doo"])  # ćirilica
+        self.assertEqual([p["naziv"] for p in partneri.predlozi("10000000")], ["PUTEVI SRBIJE JP"])  # PIB
+        self.assertEqual(partneri.predlozi("x"), [])
+        self.assertEqual(partneri.email_za("grad  Čačak"), "pisarnica@cacak.example")
+        self.assertEqual(partneri.email_za("Nepoznata firma"), "")
 
     def test_izmena_i_istorija(self):
         predmet = self.zavedi(prijem_firma="Putevi Srbije")
@@ -646,7 +645,7 @@ class ZavodjenjeTests(RegistarMixin, SkladisteMixin, TestCase):
 class EkraniK2Tests(RegistarMixin, SkladisteMixin, TestCase):
     KODOVI = ("arhiva:delovodnik", "arhiva:pisarnica", "arhiva:predmet_detail", "arhiva:akt_add",
               "arhiva:predmet_storniraj", "arhiva:predmet_izmena", "arhiva:prilog_dodaj", "arhiva:knjiga_nova",
-              "arhiva:adresar", "arhiva:adresar_novi", "arhiva:adresar_izmena")
+              )
 
     def setUp(self):
         super().setUp()
@@ -745,20 +744,13 @@ class EkraniK2Tests(RegistarMixin, SkladisteMixin, TestCase):
         self.assertContains(stampa, "Bez fajla")
         self.assertContains(stampa, "window.print()")
 
-    def test_adresar(self):
-        Korespondent.objects.create(naziv="ПУТЕВИ СРБИЈЕ БЕОГРАД", mesto="Београд")
-        spisak = self.client.get(reverse("arhiva:adresar"), {"q": "putevi"})
-        self.assertContains(spisak, "ПУТЕВИ СРБИЈЕ БЕОГРАД")
-        self.assertContains(self.client.get(reverse("arhiva:adresar_predlozi"), {"q": "srbije"}), "ПУТЕВИ СРБИЈЕ БЕОГРАД")
-        odgovor = self.client.post(reverse("arhiva:adresar_novi"), {"naziv": "  Grad   Čačak ", "e_adresa": "pisarnica@cacak.rs",
-                                                                     "aktivan": "on"})
-        self.assertEqual(odgovor.status_code, 302)
-        novi = Korespondent.objects.get(naziv="Grad Čačak")
-        self.assertEqual(novi.kreirao, self.korisnik)
-        self.client.post(reverse("arhiva:adresar_izmena", args=[novi.pk]), {"naziv": "Grad Čačak", "aktivan": ""})
-        novi.refresh_from_db()
-        self.assertFalse(novi.aktivan)
-        self.assertEqual(adresar.predlozi("cacak"), [])  # neaktivan se ne nudi
+    def test_predlozi_partnera_kroz_ekran(self):
+        from ugovori.models import Partner
+
+        Partner.objects.create(name="PUTEVI SRBIJE JP", city="Beograd")
+        odgovor = self.client.get(reverse("arhiva:partneri_predlozi"), {"q": "srbije"})
+        self.assertEqual(odgovor.json(), {"partneri": [{"naziv": "PUTEVI SRBIJE JP", "opis": "Beograd"}]})
+        self.assertContains(self.client.get(reverse("arhiva:pisarnica")), "data-partner")
 
     def test_prava(self):
         knjiga = self.nova_probna()
@@ -770,7 +762,7 @@ class EkraniK2Tests(RegistarMixin, SkladisteMixin, TestCase):
         self.assertEqual(self.client.get(reverse("arhiva:predmet_detail", args=[predmet.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse("arhiva:prilog", args=[predmet.prilozi.get().pk])).status_code, 200)
         for url in (reverse("arhiva:predmet_izmena", args=[predmet.pk]), reverse("arhiva:pisarnica"),
-                    reverse("arhiva:knjiga_nova"), reverse("arhiva:adresar_predlozi")):
+                    reverse("arhiva:knjiga_nova"), reverse("arhiva:partneri_predlozi")):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.post(reverse("arhiva:prilog_dodaj", args=[predmet.pk]), {}).status_code, 403)
 
@@ -796,8 +788,11 @@ class UlogaArhivistaTests(TestCase):
         kodovi = set(arhivista.permissions.filter(code__startswith="arhiva:").values_list("code", flat=True))
         self.assertEqual(kodovi, set(dozvole.kodovi_modula()))  # (čitanje Dokumentacije SM dobija svaka aktivna uloga)
         for kod in ("arhiva:pisarnica", "arhiva:predmet_izmena", "arhiva:prilog_dodaj", "arhiva:knjiga_nova",
-                    "arhiva:adresar", "arhiva:delovodnik"):
+                    "arhiva:arhivska_knjiga", "arhiva:otprema", "arhiva:delovodnik"):
             self.assertIn(kod, kodovi)
+        # šifarnik partnera samo čita (prečica u meniju Arhive), ne menja ga
+        ugovori = set(arhivista.permissions.filter(code__startswith="ugovori:").values_list("code", flat=True))
+        self.assertEqual(ugovori, set(dozvole.PARTNERI))
 
 
 # ---------------------------------------------------------------- arhivska knjiga (K3)
@@ -1214,7 +1209,8 @@ class PotpisISlanjeTests(RegistarMixin, SkladisteMixin, TestCase):
         return self.client.post(reverse("arhiva:otprema", args=[self.predmet.pk]), podaci, follow=True)
 
     def test_slanje_van_aplikacije_se_belezi(self):
-        from arhiva.models import Korespondent, Otprema
+        from arhiva.models import Otprema
+        from ugovori.models import Partner
 
         forma = self.client.get(reverse("arhiva:otprema", args=[self.predmet.pk]))
         self.assertContains(forma, "još nije uključeno")
@@ -1227,9 +1223,10 @@ class PotpisISlanjeTests(RegistarMixin, SkladisteMixin, TestCase):
         self.assertContains(odgovor, "E-pošta van aplikacije: Grad Čačak — zabeleženo")
         o = Otprema.objects.get()
         self.assertEqual((o.ishod, list(o.prilozi.all()), o.poslao), ("poslato", [self.dopis], self.korisnik))
-        self.assertEqual(Korespondent.objects.get(naziv="Grad Čačak").e_adresa, "pisarnica@cacak.example")
+        self.assertFalse(Partner.objects.exists())  # Arhiva ne upisuje u šifarnik partnera
+        Partner.objects.create(name="Grad Čačak", email="pisarnica@cacak.example")
         self.assertContains(self.client.get(reverse("arhiva:otprema", args=[self.predmet.pk])),
-                            'value="pisarnica@cacak.example"')  # sledeći put iz Adresara
+                            'value="pisarnica@cacak.example"')  # e-adresa iz šifarnika partnera
         self.assertContains(self.otprema(nacin="posta", adresa="Čačak, Župana Stracimira 2"), "Pošta: Grad Čačak")
         self.assertContains(self.client.get(reverse("arhiva:knjiga", args=[self.knjiga.pk]), {"poslato": "da"}),
                             'title="Poslato"')

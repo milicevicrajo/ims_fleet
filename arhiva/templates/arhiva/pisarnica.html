@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% comment %}
 Zavedi dokument u knjigu dokumenata (kao u Kancelarku). Posle upisa forma ostaje otvorena sa istom knjigom i OJ;
-broj se prikazuje u poruci i u spisku današnjih upisa. Firme se biraju iz Adresara ili upisuju nove.
+broj se prikazuje u poruci i u spisku današnjih upisa. Firme se biraju iz šifarnika partnera (Ugovori) ili upisuju kao tekst.
 {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
@@ -41,7 +41,7 @@ broj se prikazuje u poruci i u spisku današnjih upisa. Firme se biraju iz Adres
           {% for e in forma.prilozi.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
         <div class="arhiva-siroko"><label class="form-label" for="{{ forma.napomena.id_for_label }}">{{ forma.napomena.label }}</label>{{ forma.napomena }}</div>
       </div>
-      <div class="arhiva-small arhiva-razmak-gore">„Prijem” popunite za primljeni dokument, „Slanje” za dokument koji se šalje; za interni akt mogu ostati prazni. Firme se nude iz Adresara, a nova se sama upisuje u Adresar.</div>
+      <div class="arhiva-small arhiva-razmak-gore">„Prijem” popunite za primljeni dokument, „Slanje” za dokument koji se šalje; za interni akt mogu ostati prazni. Firme se nude iz šifarnika partnera (Ugovori); može se upisati i naziv kog tamo nema.</div>
       <div class="arhiva-akcije arhiva-razmak-gore"><button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Zavedi</button></div>
     </div>
   </section>
@@ -70,5 +70,5 @@ broj se prikazuje u poruci i u spisku današnjih upisa. Firme se biraju iz Adres
   </div></div>
 </section>
 {% endif %}
-{% include "arhiva/_adresar_script.html" %}
+{% include "arhiva/_partneri_script.html" %}
 {% endblock %}

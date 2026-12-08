@@ -109,8 +109,8 @@ def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=None, knjiga=None, glavni_fa
     """Zavodi novi upis sa osnovnim aktom (podbroj 1) i vraća ga.
 
     Bez `knjiga` zavodi u delovodnik godine iz datuma (zavođenje iz drugih modula). Smer se, ako nije dat,
-    izvodi iz polja „Prijem” i „Slanje”. Firme se pamte u Adresaru; fajlovi idu u skladište Arhive."""
-    from arhiva.services import adresar, prilozi as servis_priloga
+    izvodi iz polja „Prijem” i „Slanje” (tekst; predlozi su iz šifarnika partnera). Fajlovi idu u skladište Arhive."""
+    from arhiva.services import prilozi as servis_priloga
 
     if not (naslov or "").strip():
         raise ValidationError("Unesite predmet (sadržaj akta).")
@@ -143,8 +143,6 @@ def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=None, knjiga=None, glavni_fa
         predmet.dodatne_oj.set(dodatne)
     Akt.objects.create(predmet=predmet, podbroj=1, delovodni_broj=predmet.delovodni_broj, datum=datum,
                        opis=predmet.naslov, smer=smer, zaveo=zaveo)
-    for naziv in (predmet.prijem_firma, predmet.slanje_firma):
-        adresar.zapamti(naziv, ko=zaveo)
     zabelezi(predmet, "zaveden", f"Zaveden pod brojem {predmet.delovodni_broj} u {knjiga}.", zaveo)
     servis_priloga.dodaj_sve(predmet, glavni_fajl=glavni_fajl, prilozi=prilozi, ko=zaveo)
     return predmet
@@ -163,8 +161,6 @@ IZMENJIVA_POLJA = {
 def izmeni(predmet, *, ko, **polja):
     """Izmena upisa (samo arhivar, O-11). Broj, datum i OJ se ne menjaju — pogrešan broj ili OJ ispravlja se
     stornom i novim upisom. Svaka izmena se upisuje u istoriju (staro → novo)."""
-    from arhiva.services import adresar
-
     predmet = Predmet.objects.select_for_update().select_related("knjiga", "kategorija").get(pk=predmet.pk)
     _proveri_izmenu(predmet)
     if predmet.storniran:
@@ -189,8 +185,6 @@ def izmeni(predmet, *, ko, **polja):
     predmet.save()
     if "naslov" in polja:
         Akt.objects.filter(predmet=predmet, podbroj=1).update(opis=predmet.naslov, smer=predmet.smer)
-    for naziv in (predmet.prijem_firma, predmet.slanje_firma):
-        adresar.zapamti(naziv, ko=ko)
     zabelezi(predmet, "izmena", "\n".join(promene), ko)
     return predmet, promene
 

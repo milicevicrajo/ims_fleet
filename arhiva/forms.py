@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from arhiva import oj
-from arhiva.models import (Kategorija, Korespondent, Lokacija, Otprema, Predmet, Smer, Stvaralac, UpisArhivskeKnjige,
+from arhiva.models import (Kategorija, Lokacija, Otprema, Predmet, Smer, Stvaralac, UpisArhivskeKnjige,
                            ZahtevZaPotpis)
 
 DATUM = {"type": "date", "class": "form-control"}
@@ -41,7 +41,7 @@ def _proveri_fajl(forma, polje, fajl):
         forma.add_error(polje, exc.messages)
 
 
-FIRMA = {"class": "form-control", "autocomplete": "off", "data-adresar": "1"}
+FIRMA = {"class": "form-control", "autocomplete": "off", "data-partner": "1"}
 
 
 def knjige_za_upis():
@@ -144,20 +144,6 @@ class PrilogForm(forms.Form):
         for fajl in data.get("fajlovi") or []:
             _proveri_fajl(self, "fajlovi", fajl)
         return data
-
-
-class KorespondentForm(forms.ModelForm):
-    class Meta:
-        model = Korespondent
-        fields = ["naziv", "mesto", "adresa", "e_adresa", "pib", "napomena", "aktivan"]
-        widgets = {
-            "naziv": forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
-            "mesto": forms.TextInput(attrs={"class": "form-control"}),
-            "adresa": forms.TextInput(attrs={"class": "form-control"}),
-            "e_adresa": forms.EmailInput(attrs={"class": "form-control"}),
-            "pib": forms.TextInput(attrs={"class": "form-control"}),
-            "napomena": forms.TextInput(attrs={"class": "form-control"}),
-        }
 
 
 class NovaKnjigaForm(forms.Form):

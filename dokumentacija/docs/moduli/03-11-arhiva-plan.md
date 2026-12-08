@@ -137,7 +137,7 @@ linkovi za preuzimanje ostaju po pravilima aplikacije (AGENTS, zamke 15–17). O
 | Dokumenti za potpisivanje | **Za potpisivanje** | koristi se |
 | Dokumenti za odobravanje | uz potpisivanje, samo ako se koristi (K-1) | — |
 | Dokumenti (+) | — | fajlovi su na upisu (glavni fajl i prilozi) |
-| Adresar | **Adresar** | firme za prijem i slanje, e-adrese za slanje |
+| Adresar | **Partneri** — šifarnik partnera iz Ugovora (prečica u meniju) | Arhiva nema svoj adresar (odlučeno 08.12.2026.) |
 | Lista kategorija dokumentarnog materijala | **Lista kategorija** (postoji) | za arhivsku knjigu |
 | Fizičke lokacije | **Lokacije**, u podešavanjima | rubrika 9 arhivske knjige |
 | Interna organizacija | — | registar organizacije već postoji |
@@ -157,7 +157,7 @@ Postojeća stavka „Pisarnica” prelazi u ekran „Zavedi dokument”.
    Prijem dokumenta/Firma | Slanje dokumenta/Firma | Akcije**; 10/25/50/100 po strani; filteri: datum od–do, OJ,
    firma, ima fajl, čeka potpis, poslato. Izvoz u Excel ima iste kolone kao `delovodnik_info.xlsx`.
 3. **Zavedi dokument** — Predmet, Datum zavođenja (danas), OJ (iz registra), Prijem dokumenta/Firma ili Slanje
-   dokumenta/Firma (iz Adresara, uz upis nove), Klasifikaciona oznaka (nije obavezna), glavni fajl i prilozi. Broj daje
+   dokumenta/Firma (predlozi iz šifarnika partnera, može i tekst), Klasifikaciona oznaka (nije obavezna), glavni fajl i prilozi. Broj daje
    aplikacija (`zavedi()`, bez `MAX()+1`). Posle upisa forma ostaje otvorena za sledeći (oko 60 upisa dnevno).
 4. **Detalj upisa** — podaci, fajlovi, podbroj (odgovor na isti predmet), istorija (ko, kada, šta); dugmad „Pošalji
    na potpis”, „Pošalji”, „Storniraj”.
@@ -167,17 +167,16 @@ Postojeća stavka „Pisarnica” prelazi u ekran „Zavedi dokument”.
    materijala | Prostorije i police/uređaji za skladištenje sa lokacijom | Broj i datum zapisnika | Primedba**;
    filteri „spremni za izlučivanje”, „treba poslati arhivu”, „poslato arhivu”, „uništeno”; Štampaj, Izvoz (Excel, PDF
    prepis). Upisuju se kategorije, ne pojedinačni dokumenti; redni broj se nastavlja iz godine u godinu.
-7. **Adresar** — naziv, mesto, e-adresa, PIB (nije obavezan). Početno punjenje iz uvezenog delovodnika; isti naziv
-   napisan na više načina ostaje kako jeste, spaja ga arhivar.
+7. **Adresar** — ne pravi se (odlučeno 08.12.2026.): firme se biraju iz šifarnika partnera u Ugovorima.
 
 #### Podaci — izmene postojećeg kostura
 
 | Šta | Promena |
 |---|---|
-| `Predmet` (upis) | dva polja kao u Kancelarku: `prijem_firma` i `slanje_firma` (tekst, uz vezu na Adresar), umesto jednog korespondenta; `smer` se izvodi iz njih; `oj_tekst` kako je upisano; `glavna_oj` nije obavezna za uvezene upise; `izvor` (aplikacija / Kancelarko); `pretraga` (latinica, mala slova, za pretragu nezavisnu od pisma) |
+| `Predmet` (upis) | dva polja kao u Kancelarku: `prijem_firma` i `slanje_firma` (tekst, predlozi iz šifarnika partnera), umesto jednog korespondenta; `smer` se izvodi iz njih; `oj_tekst` kako je upisano; `glavna_oj` nije obavezna za uvezene upise; `izvor` (aplikacija / Kancelarko); `pretraga` (latinica, mala slova, za pretragu nezavisnu od pisma) |
 | `EvidencionaKnjiga` | uvezena knjiga je `istorijska` (samo čitanje) — polje postoji |
 | Fajlovi | `Prilog` (glavni ili prilog, originalni naziv, SHA-256) u skladištu van `MEDIA_ROOT`, kao u Dokumentaciji SM |
-| Adresar | `Korespondent` (naziv, mesto, e-adresa, PIB) |
+| Firme | šifarnik partnera `ugovori.Partner` (Arhiva nema svoj adresar, 08.12.2026.) |
 | Potpis | `ZahtevZaPotpis`: fajl, potpisnik, status, potpisani fajl, ishod provere potpisa, vreme |
 | Slanje | `Otprema`: način (e-pošta, pošta, lično), primalac, adresa, vreme, ko je poslao, ishod |
 | Arhivska knjiga | `UpisArhivskeKnjige`, `Lokacija` (već u planu, 7.3) |
@@ -204,7 +203,7 @@ Fajlova u izvozu nema. Ako se u Kancelarku ipak prilažu, preuzimaju se posebno 
 - **Potpis:** potpisnik preuzme PDF, potpiše ga svojim kvalifikovanim potpisom van aplikacije (program uz karticu i
   čitač) i vrati potpisani PDF; aplikacija proverava potpis i čuva oba fajla. Ne traži nabavku ni program na računarima.
   Potpis jednim klikom (udaljeni kvalifikovani potpis, odeljak 5.2) je kasniji korak, uz nabavku.
-- **Slanje:** e-poštom iz aplikacije, sa potpisanim PDF-om, na adresu iz Adresara; upisuju se vreme i ko je poslao.
+- **Slanje:** e-poštom iz aplikacije, sa potpisanim PDF-om, na e-adresu partnera iz šifarnika partnera; upisuju se vreme i ko je poslao.
   Aplikacija danas ne šalje e-poštu (`EMAIL_*` nije podešeno), pa treba nalog za slanje. Pošta i lična dostava se samo
   beleže (P-3 ostaje na papiru).
 - Paragraf slanje i potpisivanje radi kroz **e-Poštar** (razmena dokumenata sa dokazom o prijemu); da li se on koristi
@@ -216,7 +215,7 @@ Fajlova u izvozu nema. Ako se u Kancelarku ipak prilažu, preuzimaju se posebno 
 | Faza | Šta | Gotovo kada |
 |---|---|---|
 | K1 | Izmene modela, uvoz 2025. i 2026., Knjige dokumenata i Pregled knjige (samo čitanje), izvoz u Excel | izvoz iz aplikacije je isti kao izvoz iz Kancelarka — **gotovo 08.12.2026.: 2025. i 2026. uvezeni u IMS_ERP, izvoz isti kao iz Kancelarka** (3.11, odeljak 5) |
-| K2 | Zavođenje: Zavedi dokument, Adresar, fajlovi, štampa, podbroj, storno, prava (O-11) | probni rad na probnoj knjizi — **kod gotov 08.12.2026.** (3.11, odeljci 1, 2 i 6); probni rad čeka |
+| K2 | Zavođenje: Zavedi dokument, firme iz šifarnika partnera, fajlovi, štampa, podbroj, storno, prava (O-11) | probni rad na probnoj knjizi — **kod gotov 08.12.2026.** (3.11, odeljci 1, 2 i 6); probni rad čeka |
 | K3 | Arhivska knjiga (faza 6a iz 1.0) | prepis za 2026. pripremljen pre 30.04.2027. — **kod gotov 08.12.2026.** (3.11, odeljak 7): 11 rubrika, lokacije, stvaralac, štampa, Excel, PDF prepis; uvoz ranijih upisa čeka K-6 |
 | K4 | Potpisivanje i slanje | probni rad sa potpisnikom — **kod gotov 08.12.2026.** (3.11, odeljak 8): preuzmi – potpiši – vrati sa proverom potpisa (bez kriptografske), slanje e-poštom (isključeno do naloga) i zabeleška o slanju |
 | Prelazak | poslednji uvoz tekuće godine iz Kancelarka, zatim zavođenje u aplikaciji od sledećeg broja | služba zavodi samo u aplikaciji |

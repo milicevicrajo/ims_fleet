@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% comment %}Pošalji: e-pošta iz aplikacije (kada je uključena) ili zabeleška o slanju e-poštom van aplikacije, poštom ili
-lično. E-adresa se predlaže iz Adresara.{% endcomment %}
+lično. Primalac i e-adresa se predlažu iz šifarnika partnera (Ugovori).{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% include "arhiva/_styles.html" %}
@@ -34,5 +34,5 @@ lično. E-adresa se predlaže iz Adresara.{% endcomment %}
     </div>
   </section>
 </form>
-{% include "arhiva/_adresar_script.html" %}
+{% include "arhiva/_partneri_script.html" %}
 {% endblock %}

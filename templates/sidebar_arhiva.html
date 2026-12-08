@@ -23,9 +23,9 @@
             <i class="mdi mdi-archive-outline"></i><span class="hide-menu">Arhivska knjiga</span>
           </a>
         </li>{% endif %}
-        {% if arhiva_permissions.adresar %}<li class="sidebar-item">
-          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:adresar' %}">
-            <i class="mdi mdi-card-account-mail-outline"></i><span class="hide-menu">Adresar</span>
+        {% if arhiva_permissions.partneri %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'ugovori:partner_list' %}">
+            <i class="mdi mdi-card-account-details-outline"></i><span class="hide-menu">Partneri</span>
           </a>
         </li>{% endif %}
         {% if arhiva_permissions.kategorije %}<li class="sidebar-item">

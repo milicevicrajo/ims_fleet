@@ -1,5 +1,6 @@
 """Arhiva — ekrani po uzoru na Kancelarko: knjige dokumenata, pregled knjige (izvoz, štampa), zavedi dokument, detalj
-upisa (izmena, podbroj, fajlovi, storno, istorija), adresar, arhivska knjiga (prepis), lokacije; šifarnik kategorija.
+upisa (izmena, podbroj, fajlovi, storno, istorija), potpis i slanje, arhivska knjiga (prepis), lokacije; šifarnik
+kategorija. Firme se biraju iz šifarnika partnera (Ugovori), Arhiva nema svoj adresar.
 
 `views` samo prikazuje; broj i pravila su u `services.delovodnik`.
 """
@@ -21,14 +22,14 @@ from django.views.generic import TemplateView
 
 from arhiva import oj
 from arhiva.access import predmeti
-from arhiva.forms import (AktForm, FilterArhivskeKnjigeForm, FilterKnjigeForm, IzmenaForm, KorespondentForm,
+from arhiva.forms import (AktForm, FilterArhivskeKnjigeForm, FilterKnjigeForm, IzmenaForm,
                           LokacijaForm, NovaKnjigaForm, OdbijPotpisForm, OtpremaForm, PisarnicaForm, PrilogForm,
                           StornoForm, StvaralacForm, UpisArhivskeKnjigeForm, VratiPotpisanForm, ZahtevZaPotpisForm)
-from arhiva.models import (Akt, BrojacArhivskeKnjige, EvidencionaKnjiga, GrupaKategorija, Kategorija, Korespondent,
+from arhiva.models import (Akt, BrojacArhivskeKnjige, EvidencionaKnjiga, GrupaKategorija, Kategorija,
                            Lokacija, Otprema, Predmet, Prilog, Stvaralac, UpisArhivskeKnjige, VerzijaListe,
                            ZahtevZaPotpis)
 from arhiva.pretraga import reci_upita
-from arhiva.services import adresar, arhivska_knjiga, delovodnik, kancelarko, otprema, potpis
+from arhiva.services import arhivska_knjiga, delovodnik, kancelarko, otprema, partneri, potpis
 from arhiva.services import prilozi as prilozi_servis
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
 
@@ -403,70 +404,15 @@ class NovaKnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequi
         return self.render_to_response(self.get_context_data(forma=forma), status=400)
 
 
-class AdresarView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
-    """Adresar (kao u Kancelarku): firme i lica za prijem i slanje dokumenata."""
-
-    template_name = "arhiva/adresar.html"
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        g = self.request.GET
-        qs = Korespondent.objects.all()
-        for rec in reci_upita(g.get("q")):
-            qs = qs.filter(pretraga__icontains=rec)
-        if g.get("status") == "aktivni":
-            qs = qs.filter(aktivan=True)
-        elif g.get("status") == "neaktivni":
-            qs = qs.filter(aktivan=False)
-        if g.get("eadresa") == "da":
-            qs = qs.exclude(e_adresa="")
-        strana = Paginator(qs.order_by("naziv"), 50).get_page(g.get("page"))
-        upisa = adresar.broj_upisa(k.naziv for k in strana.object_list)
-        for k in strana.object_list:
-            k.broj_upisa = upisa.get(k.naziv, 0)
-        parametri = g.copy()
-        parametri.pop("page", None)
-        ctx.update(title="Adresar", strana=strana, parametri=parametri.urlencode(), ukupno=Korespondent.objects.count(),
-                   filteri={"q": g.get("q", ""), "status": g.get("status", ""), "eadresa": g.get("eadresa", "")},
-                   moze_izmenu=user_has_role_permission(self.request.user, "arhiva:adresar_izmena"),
-                   moze_novi=user_has_role_permission(self.request.user, "arhiva:adresar_novi"))
-        return ctx
-
-
-def _korespondent_forma(request, korespondent=None):
-    forma = KorespondentForm(request.POST or None, instance=korespondent)
-    if request.method == "POST" and forma.is_valid():
-        k = forma.save(commit=False)
-        if korespondent is None:
-            k.kreirao = request.user
-        k.save()
-        messages.success(request, f"Sačuvano: {k.naziv}.")
-        return redirect(f"{reverse('arhiva:adresar')}?q={quote(k.naziv)}")
-    naslov = f"Adresar: {korespondent.naziv}" if korespondent else "Adresar: nova firma"
-    upisa = adresar.broj_upisa([korespondent.naziv]).get(korespondent.naziv, 0) if korespondent else 0
-    return render(request, "arhiva/korespondent.html", {
-        "title": naslov, "forma": forma, "korespondent": korespondent, "broj_upisa": upisa,
-        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)
-
-
 @login_required
-@role_permission_required()
-def adresar_novi(request):
-    return _korespondent_forma(request)
-
-
-@login_required
-@role_permission_required()
-def adresar_izmena(request, pk):
-    return _korespondent_forma(request, get_object_or_404(Korespondent, pk=pk))
-
-
-@login_required
-def adresar_predlozi(request):
-    """Nazivi iz adresara za polja „Prijem” i „Slanje” (JSON). Za one koji zavode ili menjaju upise."""
-    if not any(user_has_role_permission(request.user, kod) for kod in ("arhiva:pisarnica", "arhiva:predmet_izmena")):
+def partneri_predlozi(request):
+    """Partneri iz šifarnika partnera (Ugovori) za polja „Prijem”, „Slanje” i primaoca (JSON). Za one koji zavode,
+    menjaju upise ili šalju."""
+    if not any(user_has_role_permission(request.user, kod)
+               for kod in ("arhiva:pisarnica", "arhiva:predmet_izmena", "arhiva:otprema")):
         raise PermissionDenied("Nemate potrebnu dozvolu za pristup.")
-    return JsonResponse({"nazivi": adresar.predlozi(request.GET.get("q", ""))}, json_dumps_params={"ensure_ascii": False})
+    return JsonResponse({"partneri": partneri.predlozi(request.GET.get("q", ""))},
+                        json_dumps_params={"ensure_ascii": False})
 
 
 class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):

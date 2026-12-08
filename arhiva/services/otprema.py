@@ -1,7 +1,7 @@
 """Slanje dokumenata iz upisa (plan 03-11, odeljak 1.00, K4).
 
-E-pošta iz aplikacije šalje izabrane fajlove upisa (obično potpisani PDF) na e-adresu iz Adresara i beleži vreme, ko je
-poslao i ishod. Uključuje se podešavanjem `ARHIVA_SLANJE_EPOSTOM` tek kada postoji nalog za slanje (EMAIL_*,
+E-pošta iz aplikacije šalje izabrane fajlove upisa (obično potpisani PDF) na e-adresu partnera iz šifarnika partnera
+(Ugovori) i beleži vreme, ko je poslao i ishod. Uključuje se podešavanjem `ARHIVA_SLANJE_EPOSTOM` tek kada postoji nalog za slanje (EMAIL_*,
 saglasnost Uprave) — do tada se slanje e-poštom van aplikacije, poštom i lično samo beleži. Povratnica (P-3) za
 poštu ostaje na papiru; e-Poštar (dokaz o prijemu) nije uključen (pitanje K-2).
 """
@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
-from arhiva.models import Korespondent, Otprema
+from arhiva.models import Otprema
 
 O = Otprema
 
@@ -28,11 +28,10 @@ def e_adrese(tekst) -> list[str]:
 
 
 def predlog_adrese(naziv) -> str:
-    """E-adresa firme iz Adresara (po nazivu, bez obzira na velika i mala slova)."""
-    if not (naziv or "").strip():
-        return ""
-    k = Korespondent.objects.filter(naziv__iexact=" ".join(naziv.split())).exclude(e_adresa="").first()
-    return k.e_adresa if k else ""
+    """E-adresa partnera iz šifarnika partnera (Ugovori), po nazivu."""
+    from arhiva.services import partneri
+
+    return partneri.email_za(naziv)
 
 
 def predlog_poruke(predmet):
@@ -81,8 +80,6 @@ def posalji(predmet, *, nacin, primalac, datum, ko, adresa="", prilozi=(), naslo
         except Exception as exc:  # noqa: BLE001 — SMTP i skladište: beleži se ishod, korisnik vidi grešku
             otprema.ishod, otprema.greska = O.Ishod.GRESKA, str(exc)[:2000] or exc.__class__.__name__
             otprema.save(update_fields=["ishod", "greska"])
-    if elektronski and otprema.ishod == O.Ishod.POSLATO:
-        Korespondent.objects.filter(naziv__iexact=primalac, e_adresa="").update(e_adresa=adrese[0][:254])
     fajlovi = ", ".join(p.naziv for p in prilozi) or "bez fajla"
     opis = f"{otprema.get_nacin_display()} → {primalac}{f' ({otprema.adresa})' if otprema.adresa else ''}: {fajlovi}"
     if otprema.ishod == O.Ishod.GRESKA:

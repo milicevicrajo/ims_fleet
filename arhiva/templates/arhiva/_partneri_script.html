@@ -1,10 +1,11 @@
-{% comment %}Polja sa data-adresar dobijaju predloge iz Adresara (latinicom ili ćirilicom); nov naziv se može upisati.{% endcomment %}
+{% comment %}Polja sa data-partner dobijaju predloge iz šifarnika partnera (Ugovori), latinicom ili ćirilicom; može se
+upisati i naziv kog nema u šifarniku (upis čuva tekst).{% endcomment %}
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    var adresa = '{% url "arhiva:adresar_predlozi" %}';
-    document.querySelectorAll('input[data-adresar]').forEach(function (polje, i) {
+    var adresa = '{% url "arhiva:partneri_predlozi" %}';
+    document.querySelectorAll('input[data-partner]').forEach(function (polje, i) {
       var lista = document.createElement('datalist');
-      lista.id = 'arhiva-adresar-' + i;
+      lista.id = 'arhiva-partneri-' + i;
       polje.setAttribute('list', lista.id);
       polje.parentNode.appendChild(lista);
       var tajmer = null, poslednji = '';
@@ -15,12 +16,13 @@
         tajmer = window.setTimeout(function () {
           poslednji = upit;
           fetch(adresa + '?q=' + encodeURIComponent(upit), {credentials: 'same-origin'})
-            .then(function (r) { return r.ok ? r.json() : {nazivi: []}; })
+            .then(function (r) { return r.ok ? r.json() : {partneri: []}; })
             .then(function (podaci) {
               lista.innerHTML = '';
-              (podaci.nazivi || []).forEach(function (naziv) {
+              (podaci.partneri || []).forEach(function (p) {
                 var opcija = document.createElement('option');
-                opcija.value = naziv;
+                opcija.value = p.naziv;
+                if (p.opis) { opcija.label = p.opis; }
                 lista.appendChild(opcija);
               });
             })

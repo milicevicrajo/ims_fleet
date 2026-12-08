@@ -286,45 +286,6 @@ class Akt(models.Model):
         return f"{self.delovodni_broj} · {self.opis[:60]}"
 
 
-# ---------------------------------------------------------------- adresar
-
-class Korespondent(models.Model):
-    """Adresar (kao u Kancelarku): firme i lica za „Prijem dokumenta/Firma” i „Slanje dokumenta/Firma”.
-
-    Upis u delovodnik čuva naziv kao tekst; adresar služi za izbor pri zavođenju i, kasnije, za slanje (e-adresa).
-    Početno punjenje je iz uvezenog delovodnika — isti naziv napisan na više načina ostaje kako jeste."""
-
-    naziv = models.CharField(max_length=255, unique=True, verbose_name="Naziv")
-    mesto = models.CharField(max_length=100, blank=True, default="", verbose_name="Mesto")
-    adresa = models.CharField(max_length=255, blank=True, default="", verbose_name="Adresa")
-    e_adresa = models.EmailField(max_length=254, blank=True, default="", verbose_name="E-adresa")
-    pib = models.CharField(max_length=20, blank=True, default="", verbose_name="PIB")
-    napomena = models.CharField(max_length=500, blank=True, default="", verbose_name="Napomena")
-    aktivan = models.BooleanField(default=True, verbose_name="Nudi se pri zavođenju")
-    pretraga = models.CharField(max_length=600, blank=True, default="", editable=False)
-    kreirao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                                related_name="+")
-    kreirano_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = "arhiva_korespondent"
-        ordering = ["naziv"]
-        verbose_name = "Korespondent"
-        verbose_name_plural = "Adresar"
-
-    def __str__(self):
-        return self.naziv
-
-    def save(self, *args, **kwargs):
-        from arhiva.pretraga import normalizuj
-
-        self.naziv = " ".join((self.naziv or "").split())
-        self.pretraga = normalizuj(f"{self.naziv} {self.mesto} {self.pib} {self.e_adresa}")[:600]
-        if kwargs.get("update_fields") is not None:
-            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"pretraga", "naziv"}
-        super().save(*args, **kwargs)
-
-
 # ---------------------------------------------------------------- fajlovi upisa
 
 class SkladisteArhive(FileSystemStorage):

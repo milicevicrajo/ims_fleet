@@ -50,7 +50,7 @@ Ako tražiš formulu, gledaj u `services/` ili `support/` — ne u `views/`.
 | Generisanje virmana za banku | `isplate/services/virman.py` |
 | Knjiženje fiskalnih računa iz Isplata (slanje, dorada, knjiženje) | `knjizenje/services.py` |
 | Dokumentacija SM: objava i povlačenje izdanja, izvoz IZ 004 i IZ 006 (fajlovi van `media/`) | `dokumentacija_sm/services.py` |
-| Arhiva: delovodni broj i zavođenje, uvoz iz Kancelarka, fajlovi upisa (van `media/`), adresar, arhivska knjiga (redni broj, PDF prepis), potpis (provera PDF potpisa) i slanje | `arhiva/services/` |
+| Arhiva: delovodni broj i zavođenje, uvoz iz Kancelarka, fajlovi upisa (van `media/`), firme iz šifarnika partnera (Ugovori), arhivska knjiga (redni broj, PDF prepis), potpis (provera PDF potpisa) i slanje | `arhiva/services/` |
 | Sinhronizacija potraživanja | `potrazivanja/services/sync.py` |
 | Snimci izvora nabavke (EUF, UF, roba) | `nabavka/services/` |
 | Pravni i disciplinski postupci | `pravna/views.py`, `pravna/views_disciplinski.py` |

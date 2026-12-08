@@ -95,8 +95,8 @@ def current_app(request):
         },
         "arhiva_permissions": {
             code: user_has_role_permission(request.user, f"arhiva:{code}")
-            for code in ("delovodnik", "pisarnica", "arhivska_knjiga", "adresar", "kategorije", "lokacije")
-        },
+            for code in ("delovodnik", "pisarnica", "arhivska_knjiga", "kategorije", "lokacije")
+        } | {"partneri": user_has_role_permission(request.user, "ugovori:partner_list")},
         # Arhiva K4: dokumenti koji čekaju potpis prijavljenog korisnika (broj u meniju), samo dok je otvoren modul.
         "arhiva_za_potpis": (_arhiva_za_potpis(request) if "arhiva" in (app, getattr(request.resolver_match, "namespace", ""))
                              else 0),
