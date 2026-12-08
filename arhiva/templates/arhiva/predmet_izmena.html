@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% comment %}Izmena upisa (samo arhivar, O-11). Broj, datum i OJ se ne menjaju; svaka izmena ide u istoriju.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-pencil"></i> Izmena upisa {{ predmet.delovodni_broj }}</h1>
+  <p>{{ predmet.knjiga }} · zaveden {{ predmet.datum_zavodjenja|date:"d.m.Y." }} · <a class="text-white" href="{% url 'arhiva:predmet_detail' predmet.pk %}"><i class="mdi mdi-arrow-left"></i> nazad na upis</a></p>
+</div>
+<div class="arhiva-info"><i class="mdi mdi-information"></i> Broj, datum zavođenja i organizaciona jedinica se ne menjaju. Ako su pogrešni, upis se stornira i dokument zavodi ponovo.</div>
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  <section class="arhiva-kartica">
+    <header>Podaci upisa</header>
+    <div>
+      {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="arhiva-zavedi-grid">
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.naslov.id_for_label }}">{{ forma.naslov.label }} *</label>{{ forma.naslov }}
+          {% for e in forma.naslov.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.prijem_firma.id_for_label }}">{{ forma.prijem_firma.label }}</label>{{ forma.prijem_firma }}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.slanje_firma.id_for_label }}">{{ forma.slanje_firma.label }}</label>{{ forma.slanje_firma }}</div>
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.kategorija.id_for_label }}">{{ forma.kategorija.label }}</label>{{ forma.kategorija }}</div>
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.napomena.id_for_label }}">{{ forma.napomena.label }}</label>{{ forma.napomena }}</div>
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore">
+        <button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Sačuvaj</button>
+        <a class="btn btn-outline-secondary" href="{% url 'arhiva:predmet_detail' predmet.pk %}">Odustani</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% include "arhiva/_adresar_script.html" %}
+{% endblock %}

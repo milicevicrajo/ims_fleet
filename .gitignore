@@ -33,6 +33,7 @@ db.sqlite3
 *.sqlite3
 media/
 dokumentacija_sm_skladiste/
+arhiva_skladiste/
 staticfiles/
 static_root/
 

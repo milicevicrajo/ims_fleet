@@ -379,6 +379,19 @@ def sync_permission_codes():
     for perm in PermissionCode.objects.filter(code__in=dsm_codes):
         RolePermission.objects.get_or_create(role=dsm_role, permission=perm)
 
+    # Arhiva (O-11): delovodnik menja samo arhivska služba — uloga arhivista dobija sve kodove modula.
+    from arhiva import dozvole as arhiva_dozvole
+    arhiva_codes = arhiva_dozvole.kodovi_modula()
+    arhiva_role, _ = Role.objects.get_or_create(
+        slug=arhiva_dozvole.ARHIVISTA_SLUG,
+        defaults={"name": arhiva_dozvole.ARHIVISTA_NAZIV,
+                  "description": "Arhiva: knjige dokumenata, zavođenje, izmena, podbroj, fajlovi, storno, nova knjiga, "
+                                 "adresar i lista kategorija (O-11: delovodnik menja samo arhivska služba)."},
+    )
+    RolePermission.objects.filter(role=arhiva_role).exclude(permission__code__in=arhiva_codes).delete()
+    for perm in PermissionCode.objects.filter(code__in=arhiva_codes):
+        RolePermission.objects.get_or_create(role=arhiva_role, permission=perm)
+
     isplate_codes = collect_isplate_permission_codes()
     blagajna_role, _ = Role.objects.get_or_create(
         name="Blagajna",

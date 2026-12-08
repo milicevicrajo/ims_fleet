@@ -4,7 +4,11 @@ Faza 1: šifarnik kategorija (Lista kategorija sa rokovima čuvanja), evidencion
 delovodnik (predmet i akti sa podbrojem). Delovodni broj daje samo `services.delovodnik`;
 brojevi se nikad ne brišu i ne koriste ponovo — pogrešan upis se stornira.
 """
+import os
+import uuid
+
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.db.models import Q
 
@@ -118,6 +122,8 @@ class EvidencionaKnjiga(models.Model):
     naziv = models.CharField(max_length=200, blank=True, default="")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OTVORENA)
     istorijska = models.BooleanField(default=False, help_text="Uvezena iz ranijeg programa, samo za čitanje.")
+    probna = models.BooleanField(default=False, verbose_name="Probna knjiga",
+                                 help_text="Za probni rad: upisi nemaju pravnu snagu i ne ulaze u delovodnik Instituta.")
     uvezeno_iz = models.CharField(max_length=255, blank=True, default="", verbose_name="Uvezeno iz fajla",
                                   help_text="Poslednji uvoz iz Kancelarka (naziv fajla).")
     uvezeno_at = models.DateTimeField(null=True, blank=True, verbose_name="Poslednji uvoz")
@@ -140,6 +146,11 @@ class EvidencionaKnjiga(models.Model):
     @property
     def zakljucena(self):
         return self.status == self.Status.ZAKLJUCENA
+
+
+    @property
+    def otvorena_za_upis(self):
+        return not self.zakljucena and not self.istorijska
 
 
 class BrojacKnjige(models.Model):
@@ -273,3 +284,129 @@ class Akt(models.Model):
 
     def __str__(self):
         return f"{self.delovodni_broj} · {self.opis[:60]}"
+
+
+# ---------------------------------------------------------------- adresar
+
+class Korespondent(models.Model):
+    """Adresar (kao u Kancelarku): firme i lica za „Prijem dokumenta/Firma” i „Slanje dokumenta/Firma”.
+
+    Upis u delovodnik čuva naziv kao tekst; adresar služi za izbor pri zavođenju i, kasnije, za slanje (e-adresa).
+    Početno punjenje je iz uvezenog delovodnika — isti naziv napisan na više načina ostaje kako jeste."""
+
+    naziv = models.CharField(max_length=255, unique=True, verbose_name="Naziv")
+    mesto = models.CharField(max_length=100, blank=True, default="", verbose_name="Mesto")
+    adresa = models.CharField(max_length=255, blank=True, default="", verbose_name="Adresa")
+    e_adresa = models.EmailField(max_length=254, blank=True, default="", verbose_name="E-adresa")
+    pib = models.CharField(max_length=20, blank=True, default="", verbose_name="PIB")
+    napomena = models.CharField(max_length=500, blank=True, default="", verbose_name="Napomena")
+    aktivan = models.BooleanField(default=True, verbose_name="Nudi se pri zavođenju")
+    pretraga = models.CharField(max_length=600, blank=True, default="", editable=False)
+    kreirao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="+")
+    kreirano_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "arhiva_korespondent"
+        ordering = ["naziv"]
+        verbose_name = "Korespondent"
+        verbose_name_plural = "Adresar"
+
+    def __str__(self):
+        return self.naziv
+
+    def save(self, *args, **kwargs):
+        from arhiva.pretraga import normalizuj
+
+        self.naziv = " ".join((self.naziv or "").split())
+        self.pretraga = normalizuj(f"{self.naziv} {self.mesto} {self.pib} {self.e_adresa}")[:600]
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"pretraga", "naziv"}
+        super().save(*args, **kwargs)
+
+
+# ---------------------------------------------------------------- fajlovi upisa
+
+class SkladisteArhive(FileSystemStorage):
+    """Skladište van MEDIA_ROOT (u produkciji je DEBUG=True, pa se /media/ servira bez prijave).
+
+    Putanja se čita iz podešavanja pri svakom pristupu (testovi je menjaju sa `override_settings`). Javne adrese
+    nema — fajl se otvara samo kroz `arhiva:prilog`, koji proverava dozvolu i obuhvat."""
+
+    @property
+    def base_location(self):
+        return str(settings.ARHIVA_STORAGE_ROOT)
+
+    @property
+    def location(self):
+        return os.path.abspath(self.base_location)
+
+    def url(self, name):
+        raise ValueError("Fajlovi Arhive nemaju javnu adresu; otvaraju se kroz arhiva:prilog.")
+
+
+_SKLADISTE = SkladisteArhive()
+
+
+def skladiste():
+    return _SKLADISTE
+
+
+def _putanja_priloga(instance, filename):
+    knjiga = instance.predmet.knjiga
+    return (f"{knjiga.godina}/{knjiga.pk}/{instance.predmet.osnovni_broj}/"
+            f"{uuid.uuid4().hex[:8]}-{os.path.basename(filename)}")
+
+
+class Prilog(models.Model):
+    """Fajl upisa: glavni fajl (dokument koji se zavodi) ili prilog. Ne briše se (O-11)."""
+
+    predmet = models.ForeignKey(Predmet, on_delete=models.PROTECT, related_name="prilozi")
+    akt = models.ForeignKey(Akt, null=True, blank=True, on_delete=models.PROTECT, related_name="prilozi",
+                            help_text="Akt (podbroj) uz koji je fajl priložen; prazno = osnovni upis.")
+    glavni = models.BooleanField(default=False, verbose_name="Glavni fajl")
+    naziv = models.CharField(max_length=255, verbose_name="Naziv fajla")
+    fajl = models.FileField(storage=skladiste, upload_to=_putanja_priloga, max_length=500)
+    velicina = models.PositiveBigIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, db_index=True)
+    dodao = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="+")
+    dodato_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "arhiva_prilog"
+        ordering = ["predmet", "-glavni", "dodato_at", "pk"]
+        verbose_name = "Prilog"
+        verbose_name_plural = "Prilozi"
+
+    def __str__(self):
+        return self.naziv
+
+
+# ---------------------------------------------------------------- istorija upisa
+
+class IstorijaUpisa(models.Model):
+    """Ko je, kada i šta uradio sa upisom (zavođenje, izmena, podbroj, prilog, storno)."""
+
+    class Radnja(models.TextChoices):
+        ZAVEDEN = "zaveden", "Zaveden"
+        IZMENA = "izmena", "Izmena"
+        PODBROJ = "podbroj", "Podbroj"
+        PRILOG = "prilog", "Prilog"
+        STORNO = "storno", "Storno"
+
+    predmet = models.ForeignKey(Predmet, on_delete=models.CASCADE, related_name="istorija")
+    radnja = models.CharField(max_length=12, choices=Radnja.choices)
+    opis = models.TextField(blank=True, default="")
+    ko = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                           related_name="+")
+    kada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "arhiva_istorija_upisa"
+        ordering = ["predmet", "kada", "pk"]
+        verbose_name = "Istorija upisa"
+        verbose_name_plural = "Istorija upisa"
+
+    def __str__(self):
+        return f"{self.get_radnja_display()} · {self.opis[:60]}"

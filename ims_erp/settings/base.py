@@ -286,6 +286,10 @@ PRAVA_PO_REGISTRU = {"finansije": True, "nabavka": True, "potrazivanja": True, "
 # Arhiva: format delovodnog broja (plan arhive, O-1). {centar} je oznaka centra glavne OJ predmeta.
 ARHIVA_FORMAT_BROJA = "{centar}-{broj}"
 ARHIVA_FORMAT_PODBROJA = "{osnovni}/{podbroj}"
+# Fajlovi upisa (glavni fajl i prilozi) van MEDIA_ROOT, kao u Dokumentaciji SM; otvaraju se samo kroz arhiva:prilog.
+# Fascikla mora biti u rezervnoj kopiji, a isporuka koda je ne dira.
+ARHIVA_STORAGE_ROOT = os.getenv("ARHIVA_STORAGE_ROOT", str(BASE_DIR / "arhiva_skladiste"))
+ARHIVA_MAX_FAJL = int(os.getenv("ARHIVA_MAX_FAJL", str(50 * 1024 * 1024)))
 
 # Dokumentacija SM (plan 3.13a): fajlovi van MEDIA_ROOT — /media/ se uz DEBUG=True servira bez prijave.
 # Otvaraju se samo kroz `dokumentacija_sm:fajl`. Fascikla mora biti u rezervnoj kopiji, a isporuka koda je ne dira.

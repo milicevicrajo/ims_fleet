@@ -65,28 +65,76 @@ def knjiga_za(godina, vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK):
     return knjiga
 
 
+def smer_iz_firmi(prijem, slanje):
+    """Kao u Kancelarku: „Slanje” popunjeno → izlazni; „Prijem” sa nazivom firme → ulazni; inače interni.
+
+    Broj u „Prijemu” je oznaka OJ (interni akt), ne firma."""
+    prijem, slanje = (prijem or "").strip(), (slanje or "").strip()
+    if slanje:
+        return Smer.IZLAZNI
+    if prijem and not prijem.isdigit():
+        return Smer.ULAZNI
+    return Smer.INTERNI
+
+
+def zabelezi(predmet, radnja, opis="", ko=None):
+    from arhiva.models import IstorijaUpisa
+
+    return IstorijaUpisa.objects.create(predmet=predmet, radnja=radnja, opis=opis[:4000], ko=ko)
+
+
+def _knjiga_za_upis(knjiga, datum):
+    if knjiga is None:
+        knjiga = knjiga_za(datum.year)
+    if knjiga.vrsta != EvidencionaKnjiga.Vrsta.DELOVODNIK:
+        raise ValidationError("Upis se zavodi u knjigu dokumenata (delovodnik).")
+    if knjiga.zakljucena:
+        raise ValidationError(f"{knjiga} je zaključen. Upis nije moguć.")
+    if knjiga.istorijska:
+        raise ValidationError(f"{knjiga} je uvezen iz ranijeg programa i služi samo za čitanje.")
+    if knjiga.godina != datum.year:
+        raise ValidationError(f"Datum zavođenja mora biti u {knjiga.godina}. godini ({knjiga}).")
+    return knjiga
+
+
+def _proveri_izmenu(predmet):
+    if predmet.knjiga.istorijska:
+        raise ValidationError(f"{predmet.knjiga} je uvezen iz ranijeg programa i služi samo za čitanje.")
+    if predmet.knjiga.zakljucena:
+        raise ValidationError(f"{predmet.knjiga} je zaključen.")
+
+
 @transaction.atomic
-def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=Smer.ULAZNI, **polja):
-    """Zavodi novi predmet sa osnovnim aktom (podbroj 1) i vraća ga."""
+def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=None, knjiga=None, glavni_fajl=None, prilozi=(), **polja):
+    """Zavodi novi upis sa osnovnim aktom (podbroj 1) i vraća ga.
+
+    Bez `knjiga` zavodi u delovodnik godine iz datuma (zavođenje iz drugih modula). Smer se, ako nije dat,
+    izvodi iz polja „Prijem” i „Slanje”. Firme se pamte u Adresaru; fajlovi idu u skladište Arhive."""
+    from arhiva.services import adresar, prilozi as servis_priloga
+
     if not (naslov or "").strip():
         raise ValidationError("Unesite predmet (sadržaj akta).")
-    knjiga = knjiga_za(datum.year)
-    if knjiga.zakljucena:
-        raise ValidationError(f"Delovodnik za {knjiga.godina}. je zaključen. Upis nije moguć.")
-    if knjiga.istorijska:
-        raise ValidationError(f"Delovodnik za {knjiga.godina}. je uvezen iz ranijeg programa i služi samo za čitanje.")
+    knjiga = _knjiga_za_upis(knjiga, datum)
     centar = oznaka_centra(glavna_oj)
-    BrojacKnjige.objects.get_or_create(knjiga=knjiga)
-    brojac = BrojacKnjige.objects.select_for_update().get(knjiga=knjiga)
-    brojac.poslednji_broj += 1
-    brojac.save(update_fields=["poslednji_broj"])
     dodatne = polja.pop("dodatne_oj", None)
     korespondent = (polja.get("korespondent") or "").strip()
+    if smer is None:  # bez firmi (npr. zavođenje iz drugih modula sa korespondentom) — ulazni, kao do sada
+        ima_firmu = (polja.get("prijem_firma") or "").strip() or (polja.get("slanje_firma") or "").strip()
+        smer = smer_iz_firmi(polja.get("prijem_firma"), polja.get("slanje_firma")) if ima_firmu else (
+            Smer.ULAZNI if korespondent else Smer.INTERNI)
     if korespondent and smer == Smer.ULAZNI:
         polja.setdefault("prijem_firma", korespondent)
     elif korespondent and smer == Smer.IZLAZNI:
         polja.setdefault("slanje_firma", korespondent)
+    for kljuc in ("prijem_firma", "slanje_firma"):
+        polja[kljuc] = " ".join((polja.get(kljuc) or "").split())
+    if not korespondent:
+        polja["korespondent"] = polja["slanje_firma"] or polja["prijem_firma"]
     polja.setdefault("oj_tekst", sifra_cvora(glavna_oj))
+    BrojacKnjige.objects.get_or_create(knjiga=knjiga)
+    brojac = BrojacKnjige.objects.select_for_update().get(knjiga=knjiga)
+    brojac.poslednji_broj += 1
+    brojac.save(update_fields=["poslednji_broj"])
     predmet = Predmet.objects.create(
         knjiga=knjiga, osnovni_broj=brojac.poslednji_broj, delovodni_broj=formatiraj_broj(centar, brojac.poslednji_broj),
         datum_zavodjenja=datum, naslov=naslov.strip(), smer=smer, glavna_oj=glavna_oj, oznaka_centra=centar,
@@ -95,25 +143,77 @@ def zavedi(*, datum, naslov, glavna_oj, zaveo, smer=Smer.ULAZNI, **polja):
         predmet.dodatne_oj.set(dodatne)
     Akt.objects.create(predmet=predmet, podbroj=1, delovodni_broj=predmet.delovodni_broj, datum=datum,
                        opis=predmet.naslov, smer=smer, zaveo=zaveo)
+    for naziv in (predmet.prijem_firma, predmet.slanje_firma):
+        adresar.zapamti(naziv, ko=zaveo)
+    zabelezi(predmet, "zaveden", f"Zaveden pod brojem {predmet.delovodni_broj} u {knjiga}.", zaveo)
+    servis_priloga.dodaj_sve(predmet, glavni_fajl=glavni_fajl, prilozi=prilozi, ko=zaveo)
     return predmet
 
 
+IZMENJIVA_POLJA = {
+    "naslov": "Predmet",
+    "prijem_firma": "Prijem dokumenta/Firma",
+    "slanje_firma": "Slanje dokumenta/Firma",
+    "kategorija": "Kategorija",
+    "napomena": "Napomena",
+}
+
+
 @transaction.atomic
-def dodaj_podbroj(predmet, *, datum, opis, zaveo, smer=None):
+def izmeni(predmet, *, ko, **polja):
+    """Izmena upisa (samo arhivar, O-11). Broj, datum i OJ se ne menjaju — pogrešan broj ili OJ ispravlja se
+    stornom i novim upisom. Svaka izmena se upisuje u istoriju (staro → novo)."""
+    from arhiva.services import adresar
+
+    predmet = Predmet.objects.select_for_update().select_related("knjiga", "kategorija").get(pk=predmet.pk)
+    _proveri_izmenu(predmet)
+    if predmet.storniran:
+        raise ValidationError("Predmet je storniran i ne menja se.")
+    nepoznata = set(polja) - set(IZMENJIVA_POLJA)
+    if nepoznata:
+        raise ValidationError(f"Ova polja se ne menjaju: {', '.join(sorted(nepoznata))}.")
+    if "naslov" in polja and not (polja["naslov"] or "").strip():
+        raise ValidationError("Unesite predmet (sadržaj akta).")
+    promene = []
+    for kljuc, nova in polja.items():
+        if isinstance(nova, str):
+            nova = " ".join(nova.split()) if kljuc != "napomena" else nova.strip()
+        stara = getattr(predmet, kljuc)
+        if stara != nova:
+            promene.append(f"{IZMENJIVA_POLJA[kljuc]}: „{stara or '—'}” → „{nova or '—'}”")
+            setattr(predmet, kljuc, nova)
+    if not promene:
+        return predmet, []
+    predmet.smer = smer_iz_firmi(predmet.prijem_firma, predmet.slanje_firma)
+    predmet.korespondent = (predmet.slanje_firma or predmet.prijem_firma)[:255]
+    predmet.save()
+    if "naslov" in polja:
+        Akt.objects.filter(predmet=predmet, podbroj=1).update(opis=predmet.naslov, smer=predmet.smer)
+    for naziv in (predmet.prijem_firma, predmet.slanje_firma):
+        adresar.zapamti(naziv, ko=ko)
+    zabelezi(predmet, "izmena", "\n".join(promene), ko)
+    return predmet, promene
+
+
+@transaction.atomic
+def dodaj_podbroj(predmet, *, datum, opis, zaveo, smer=None, fajl=None):
     """Novi akt u postojećem predmetu (odgovor, dopis). Predmet se zaključava dok se računa podbroj."""
+    from arhiva.services import prilozi as servis_priloga
+
     predmet = Predmet.objects.select_for_update().select_related("knjiga").get(pk=predmet.pk)
     if predmet.storniran:
         raise ValidationError("Predmet je storniran. U njega se ne upisuju novi akti.")
-    if predmet.knjiga.zakljucena:
-        raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je zaključen.")
-    if predmet.knjiga.istorijska:
-        raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je uvezen iz ranijeg programa i služi samo za čitanje.")
+    _proveri_izmenu(predmet)
     if not (opis or "").strip():
         raise ValidationError("Unesite opis akta.")
     podbroj = (predmet.akti.aggregate(n=Max("podbroj"))["n"] or 0) + 1
-    return Akt.objects.create(predmet=predmet, podbroj=podbroj,
-                              delovodni_broj=formatiraj_podbroj(predmet.delovodni_broj, podbroj),
-                              datum=datum, opis=opis.strip(), smer=smer or predmet.smer, zaveo=zaveo)
+    akt = Akt.objects.create(predmet=predmet, podbroj=podbroj,
+                             delovodni_broj=formatiraj_podbroj(predmet.delovodni_broj, podbroj),
+                             datum=datum, opis=opis.strip(), smer=smer or predmet.smer, zaveo=zaveo)
+    zabelezi(predmet, "podbroj", f"Akt {akt.delovodni_broj}: {akt.opis}", zaveo)
+    if fajl:
+        servis_priloga.dodaj(predmet, fajl, ko=zaveo, akt=akt)
+    return akt
 
 
 @transaction.atomic
@@ -121,7 +221,7 @@ def storniraj(predmet, *, razlog, ko):
     """Pogrešan upis se ne briše: broj ostaje, upisuje se razlog."""
     predmet = Predmet.objects.select_for_update().select_related("knjiga").get(pk=predmet.pk)
     if predmet.knjiga.istorijska:
-        raise ValidationError(f"Delovodnik za {predmet.knjiga.godina}. je uvezen iz ranijeg programa i služi samo za čitanje.")
+        raise ValidationError(f"{predmet.knjiga} je uvezen iz ranijeg programa i služi samo za čitanje.")
     if predmet.storniran:
         raise ValidationError("Predmet je već storniran.")
     if not (razlog or "").strip():
@@ -130,7 +230,25 @@ def storniraj(predmet, *, razlog, ko):
     predmet.razlog_storna = razlog.strip()
     predmet.stornirao, predmet.stornirano_at = ko, timezone.now()
     predmet.save(update_fields=["status", "razlog_storna", "stornirao", "stornirano_at"])
+    zabelezi(predmet, "storno", predmet.razlog_storna, ko)
     return predmet
+
+
+@transaction.atomic
+def nova_knjiga(*, godina, ko, naziv="", oznaka="", probna=False):
+    """Nova knjiga dokumenata (Kancelarko: Knjige dokumenata „+”). Probna knjiga je za probni rad i ima oznaku."""
+    oznaka = (oznaka or "").strip().upper()
+    if probna and not oznaka:
+        oznaka = "PROBA"
+    if not probna and oznaka:
+        raise ValidationError("Delovodnik Instituta je jedan za godinu i nema oznaku; oznaka je samo za probnu knjigu.")
+    if EvidencionaKnjiga.objects.filter(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK, godina=godina, oznaka=oznaka).exists():
+        raise ValidationError("Knjiga za tu godinu" + (f" sa oznakom {oznaka}" if oznaka else "") + " već postoji.")
+    naziv = (naziv or "").strip() or (f"Probna knjiga {godina}" if probna else f"Delovodnik {godina}")
+    knjiga = EvidencionaKnjiga.objects.create(vrsta=EvidencionaKnjiga.Vrsta.DELOVODNIK, godina=godina, oznaka=oznaka,
+                                              naziv=naziv, probna=probna)
+    BrojacKnjige.objects.create(knjiga=knjiga)
+    return knjiga
 
 
 @transaction.atomic

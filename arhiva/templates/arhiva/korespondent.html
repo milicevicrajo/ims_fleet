@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% comment %}Firma u adresaru: nova ili izmena. Promena naziva ne menja upise u delovodniku (tamo je naziv tekst).{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-card-account-mail-outline"></i> {% if korespondent %}{{ korespondent.naziv }}{% else %}Nova firma{% endif %}</h1>
+  <p><a class="text-white" href="{% url 'arhiva:adresar' %}"><i class="mdi mdi-arrow-left"></i> Adresar</a>{% if korespondent %} · upisa u delovodniku: {{ broj_upisa }}{% endif %}</p>
+</div>
+{% if korespondent and broj_upisa %}<div class="arhiva-info"><i class="mdi mdi-information"></i> Promena naziva ne menja upise u delovodniku — u njima ostaje naziv kakav je upisan.</div>{% endif %}
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  <section class="arhiva-kartica">
+    <header>Podaci</header>
+    <div>
+      {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="arhiva-zavedi-grid">
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.naziv.id_for_label }}">{{ forma.naziv.label }} *</label>{{ forma.naziv }}
+          {% for e in forma.naziv.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div><label class="form-label" for="{{ forma.mesto.id_for_label }}">{{ forma.mesto.label }}</label>{{ forma.mesto }}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.adresa.id_for_label }}">{{ forma.adresa.label }}</label>{{ forma.adresa }}</div>
+        <div><label class="form-label" for="{{ forma.pib.id_for_label }}">{{ forma.pib.label }}</label>{{ forma.pib }}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.e_adresa.id_for_label }}">{{ forma.e_adresa.label }}</label>{{ forma.e_adresa }}
+          {% for e in forma.e_adresa.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.napomena.id_for_label }}">{{ forma.napomena.label }}</label>{{ forma.napomena }}</div>
+        <div class="arhiva-siroko"><div class="form-check">{{ forma.aktivan }} <label class="form-check-label" for="{{ forma.aktivan.id_for_label }}">{{ forma.aktivan.label }}</label></div></div>
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore">
+        <button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Sačuvaj</button>
+        <a class="btn btn-outline-secondary" href="{% url 'arhiva:adresar' %}">Odustani</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% endblock %}

@@ -15,16 +15,17 @@ kolonama izvoza iz Kancelarka. Filteri po obrascu aplikacije (fleet-list-filter,
 {% elif knjiga.istorijska %}
 <div class="arhiva-info uvoz"><i class="mdi mdi-database-import"></i> Knjiga je uvezena iz programa Kancelarko{% if knjiga.uvezeno_iz %} ({{ knjiga.uvezeno_iz }}{% if knjiga.uvezeno_at %}, {{ knjiga.uvezeno_at|date:"d.m.Y. H:i" }}{% endif %}){% endif %} i služi samo za čitanje. Poslednji broj: <strong>{{ poslednji_broj }}</strong>.</div>
 {% else %}
-<div class="arhiva-info"><i class="mdi mdi-information"></i> Uključeno je automatsko dodeljivanje brojeva. Sledeći broj: <strong>{{ sledeci_broj }}</strong></div>
+<div class="arhiva-info{% if knjiga.probna %} uvoz{% endif %}"><i class="mdi mdi-information"></i> {% if knjiga.probna %}<strong>Probna knjiga</strong> — upisi nemaju pravnu snagu. {% endif %}Uključeno je automatsko dodeljivanje brojeva. Sledeći broj: <strong>{{ sledeci_broj }}</strong></div>
 {% endif %}
 
 <div class="card shadow-sm mb-3"><div class="card-body">
-  <form id="arhiva-knjiga-filter" method="get" class="fleet-list-filter mb-0"><div class="arhiva-filter-grid">
+  <form id="arhiva-knjiga-filter" method="get" class="fleet-list-filter mb-0"><div class="arhiva-filter-grid arhiva-knjiga-filter">
     <div><label class="form-label" for="knjiga-q">Pretraga</label><input id="knjiga-q" class="form-control" type="search" name="q" value="{{ forma.data.q|default:'' }}" placeholder="Broj, predmet, firma — latinicom ili ćirilicom" data-auto-filter data-visible-filter></div>
     <div><label class="form-label" for="knjiga-od">Datum od</label><input id="knjiga-od" class="form-control" type="date" name="od" value="{{ forma.data.od|default:'' }}" data-auto-filter></div>
     <div><label class="form-label" for="knjiga-do">Datum do</label><input id="knjiga-do" class="form-control" type="date" name="do" value="{{ forma.data.do|default:'' }}" data-auto-filter></div>
     <div><label class="form-label" for="knjiga-oj">Organizaciona jedinica</label><select id="knjiga-oj" name="oj" class="form-control" data-auto-filter><option value="">Sve</option>{% for o in forma.oj_izbor %}<option value="{{ o }}" {% if o == forma.data.oj %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
     <div><label class="form-label" for="knjiga-vrsta">Prijem / slanje</label><select id="knjiga-vrsta" name="vrsta" class="form-control" data-auto-filter>{% for v, naziv in forma.fields.vrsta.choices %}<option value="{{ v }}" {% if v == forma.data.vrsta %}selected{% endif %}>{{ naziv }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="knjiga-fajl">Fajl</label><select id="knjiga-fajl" name="fajl" class="form-control" data-auto-filter>{% for v, naziv in forma.fields.fajl.choices %}<option value="{{ v }}" {% if v == forma.data.fajl %}selected{% endif %}>{{ naziv }}</option>{% endfor %}</select></div>
     <div><label class="form-label" for="knjiga-po-strani">Po strani</label><select id="knjiga-po-strani" name="po_strani" class="form-control" data-auto-filter>{% for n in po_strani %}<option value="{{ n }}" {% if n == strana.paginator.per_page %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
     <a href="{% url 'arhiva:knjiga' knjiga.pk %}" class="btn btn-outline-secondary"><i class="mdi mdi-filter-remove"></i> Poništi</a>
   </div></form>
@@ -34,8 +35,9 @@ kolonama izvoza iz Kancelarka. Filteri po obrascu aplikacije (fleet-list-filter,
   <header>
     <span>Upisi <span class="arhiva-small">{{ strana.paginator.count }}{% if strana.paginator.count != ukupno %} od {{ ukupno }}{% endif %}</span></span>
     <span class="arhiva-akcije">
-      {% if moze_upis %}<a class="btn btn-primary btn-sm" href="{% url 'arhiva:pisarnica' %}"><i class="mdi mdi-plus"></i> Zavedi dokument u knjigu dokumenata</a>{% endif %}
+      {% if moze_upis %}<a class="btn btn-primary btn-sm" href="{% url 'arhiva:pisarnica' %}?knjiga={{ knjiga.pk }}"><i class="mdi mdi-plus"></i> Zavedi dokument u knjigu dokumenata</a>{% endif %}
       <a class="btn btn-outline-success btn-sm" href="?{% if parametri %}{{ parametri }}&amp;{% endif %}izvoz=xlsx" download><i class="mdi mdi-microsoft-excel"></i> Izvoz u Excel</a>
+      <a class="btn btn-outline-secondary btn-sm" href="?{% if parametri %}{{ parametri }}&amp;{% endif %}izvoz=stampa" target="_blank" rel="noopener"><i class="mdi mdi-printer"></i> Štampa</a>
     </span>
   </header>
   <div class="p-0"><div class="table-responsive">
@@ -44,7 +46,7 @@ kolonama izvoza iz Kancelarka. Filteri po obrascu aplikacije (fleet-list-filter,
       <tbody>
       {% for p in redovi %}
         <tr class="{% if p.storniran %}arhiva-storno{% endif %}">
-          <td class="arhiva-broj-kol"><a class="arhiva-broj" href="{% url 'arhiva:predmet_detail' p.pk %}">{{ p.osnovni_broj }}</a>{% if p.storniran %} <span class="arhiva-badge storniran" title="{{ p.razlog_storna }}">Storniran</span>{% endif %}</td>
+          <td class="arhiva-broj-kol"><a class="arhiva-broj" href="{% url 'arhiva:predmet_detail' p.pk %}">{{ p.osnovni_broj }}</a>{% if p.broj_akata > 1 %} <span class="arhiva-small" title="Akata u predmetu (podbrojevi)">–{{ p.broj_akata }}</span>{% endif %}{% if p.broj_fajlova %} <i class="mdi mdi-paperclip" title="Fajlova: {{ p.broj_fajlova }}"></i>{% endif %}{% if p.storniran %} <span class="arhiva-badge storniran" title="{{ p.razlog_storna }}">Storniran</span>{% endif %}</td>
           <td>{% if p.prazan %}<span class="arhiva-prazno">prazan upis u Kancelarku</span>{% else %}{{ p.naslov }}{% endif %}</td>
           <td class="text-nowrap">{% if not p.prazan %}{{ p.datum_zavodjenja|date:"d.m.Y" }}{% endif %}</td>
           <td>{% if p.oj_oznaka %}<span title="{{ p.oj_oznaka }}">{{ p.oj_oznaka }}</span>{% else %}{{ p.oj_tekst }}{% endif %}</td>

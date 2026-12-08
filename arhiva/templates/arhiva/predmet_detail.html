@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% comment %}Predmet iz delovodnika: podaci, akti sa podbrojevima, novi akt i storno.{% endcomment %}
+{% comment %}Detalj upisa: podaci, fajlovi, akti sa podbrojevima, istorija; izmena, novi akt, fajl i storno (arhivar).{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% include "arhiva/_styles.html" %}
-<div class="arhiva-hero d-flex flex-wrap justify-content-between align-items-center">
-  <div>
-    <h1><span class="arhiva-broj text-white">{{ predmet.delovodni_broj }}</span> · {{ predmet.naslov|default:"prazan upis"|truncatechars:70 }}</h1>
-    <p>{{ predmet.get_smer_display }} · zavedeno {{ predmet.datum_zavodjenja|date:"d.m.Y." }}{% if predmet.zaveo %} · {{ predmet.zaveo.get_username }}{% endif %}{% if predmet.izvor == "kancelarko" %} · uvezeno iz Kancelarka{% endif %}</p>
-  </div>
-  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:knjiga' predmet.knjiga_id %}"><i class="mdi mdi-arrow-left"></i> {{ predmet.knjiga }}</a>
+<div class="arhiva-hero">
+  <h1><span class="arhiva-broj text-white">{{ predmet.delovodni_broj }}</span> · {{ predmet.naslov|default:"prazan upis"|truncatechars:70 }}</h1>
+  <p>{{ predmet.get_smer_display }} · zavedeno {{ predmet.datum_zavodjenja|date:"d.m.Y." }}{% if predmet.zaveo %} · {{ predmet.zaveo.get_username }}{% endif %}{% if predmet.izvor == "kancelarko" %} · uvezeno iz Kancelarka{% endif %}
+    · <a class="text-white" href="{% url 'arhiva:knjiga' predmet.knjiga_id %}"><i class="mdi mdi-arrow-left"></i> {{ predmet.knjiga }}</a></p>
 </div>
 
+{% if predmet.knjiga.probna %}<div class="arhiva-info uvoz"><i class="mdi mdi-flask-outline"></i> Upis je u probnoj knjizi i nema pravnu snagu.</div>{% endif %}
 {% if predmet.storniran %}
 <div class="alert alert-danger"><i class="mdi mdi-cancel"></i> <strong>Storniran</strong> {{ predmet.stornirano_at|date:"d.m.Y. H:i" }}{% if predmet.stornirao %} ({{ predmet.stornirao.get_username }}){% endif %}: {{ predmet.razlog_storna }}. Broj {{ predmet.delovodni_broj }} se ne koristi ponovo.</div>
 {% endif %}
 
-<div class="row">
-  <div class="col-lg-7">
+<div class="arhiva-dve-kolone">
+  <div>
     <section class="arhiva-kartica">
-      <header>Podaci iz delovodnika</header>
+      <header><span>Podaci iz knjige dokumenata</span>
+        {% if moze_izmenu %}<a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:predmet_izmena' predmet.pk %}"><i class="mdi mdi-pencil"></i> Izmeni</a>{% endif %}</header>
       <div><dl class="arhiva-podaci">
         <dt>Knjiga</dt><dd>{{ predmet.knjiga }}{% if samo_citanje %} <span class="arhiva-small">— samo za čitanje</span>{% endif %}</dd>
         <dt>Broj</dt><dd class="arhiva-broj">{{ predmet.osnovni_broj }}{% if predmet.delovodni_broj != predmet.osnovni_broj|stringformat:"s" %} <span class="arhiva-small">({{ predmet.delovodni_broj }})</span>{% endif %}</dd>
@@ -31,14 +31,37 @@
         {% if predmet.broj_akta_posiljaoca or predmet.datum_akta_posiljaoca %}<dt>Akt pošiljaoca</dt><dd>{{ predmet.broj_akta_posiljaoca|default:"—" }}{% if predmet.datum_akta_posiljaoca %} od {{ predmet.datum_akta_posiljaoca|date:"d.m.Y." }}{% endif %}</dd>{% endif %}
         <dt>Organizaciona jedinica</dt><dd>{{ oj|default:predmet.oj_tekst|default:"—" }}{% if predmet.oj_tekst and not predmet.glavna_oj_id %} <span class="arhiva-small">(upisano u Kancelarku, bez veze sa registrom)</span>{% endif %}</dd>
         <dt>Izvor</dt><dd>{{ predmet.get_izvor_display }}</dd>
-        {% if predmet.izvor != "kancelarko" or predmet.kategorija %}<dt>Kategorija</dt><dd>{% if predmet.kategorija %}{{ predmet.kategorija.redni_broj }}. {{ predmet.kategorija.naziv }} <span class="arhiva-small">(oznaka {{ predmet.kategorija.klasifikaciona_oznaka }}, rok {{ predmet.kategorija.rok_tekst }})</span>{% else %}<span class="arhiva-badge warn">bez kategorije</span> <span class="arhiva-small">— obavezna pri završetku predmeta</span>{% endif %}</dd>{% endif %}
+        {% if predmet.izvor != "kancelarko" or predmet.kategorija %}<dt>Klasifikaciona oznaka</dt><dd>{% if predmet.kategorija %}{{ predmet.kategorija.redni_broj }}. {{ predmet.kategorija.naziv }} <span class="arhiva-small">(oznaka {{ predmet.kategorija.klasifikaciona_oznaka }}, rok {{ predmet.kategorija.rok_tekst }})</span>{% else %}<span class="arhiva-badge warn">bez kategorije</span>{% endif %}</dd>{% endif %}
         <dt>Status</dt><dd>{{ predmet.get_status_display }}</dd>
         {% if predmet.napomena %}<dt>Napomena</dt><dd>{{ predmet.napomena|linebreaksbr }}</dd>{% endif %}
       </dl></div>
     </section>
 
     <section class="arhiva-kartica">
-      <header><span>Akti u predmetu</span><span class="arhiva-small">{{ akti|length }}</span></header>
+      <header><span>Fajlovi</span><span class="arhiva-small">{{ prilozi|length }}</span></header>
+      <div>
+        {% for f in prilozi %}
+          <div class="arhiva-fajl">
+            <span><i class="mdi {% if f.glavni %}mdi-file-star-outline{% else %}mdi-paperclip{% endif %}"></i>
+              {% if f.naziv|lower|slice:"-4:" == ".pdf" %}<a href="{% url 'arhiva:prilog' f.pk %}" target="_blank" rel="noopener">{{ f.naziv }}</a>{% else %}<a href="{% url 'arhiva:prilog' f.pk %}" download>{{ f.naziv }}</a>{% endif %}
+              {% if f.glavni %}<span class="arhiva-badge ulazni">glavni fajl</span>{% endif %}{% if f.akt %} <span class="arhiva-badge muted">uz {{ f.akt.delovodni_broj }}</span>{% endif %}</span>
+            <span class="arhiva-small">{{ f.velicina|filesizeformat }} · {{ f.dodato_at|date:"d.m.Y. H:i" }}{% if f.dodao %} · {{ f.dodao.get_username }}{% endif %}</span>
+          </div>
+        {% empty %}
+          <div class="arhiva-small">Uz upis nema fajlova.</div>
+        {% endfor %}
+        {% if moze_prilog %}
+        <form method="post" enctype="multipart/form-data" action="{% url 'arhiva:prilog_dodaj' predmet.pk %}" class="arhiva-form arhiva-razmak-gore">{% csrf_token %}
+          <label class="form-label" for="{{ prilog_forma.fajlovi.id_for_label }}">Dodaj fajlove</label>{{ prilog_forma.fajlovi }}
+          {% if not prilozi %}<div class="form-check arhiva-razmak-gore">{{ prilog_forma.glavni }} <label class="form-check-label" for="{{ prilog_forma.glavni.id_for_label }}">{{ prilog_forma.glavni.label }}</label></div>{% endif %}
+          <button class="btn btn-outline-primary btn-sm arhiva-razmak-gore" type="submit"><i class="mdi mdi-upload"></i> Dodaj</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="arhiva-kartica">
+      <header><span>Akti u predmetu (podbrojevi)</span><span class="arhiva-small">{{ akti|length }}</span></header>
       <div class="p-0"><table class="table table-sm mb-0 arhiva-tabela">
         <thead><tr><th>Broj</th><th>Datum</th><th>Smer</th><th>Opis</th><th>Zaveo</th></tr></thead>
         <tbody>{% for a in akti %}
@@ -50,27 +73,43 @@
     </section>
   </div>
 
-  <div class="col-lg-5">
+  <div>
     {% if moze_akt %}
     <section class="arhiva-kartica">
       <header>Novi akt u predmetu (podbroj)</header>
-      <div><form method="post" action="{% url 'arhiva:akt_add' predmet.pk %}" class="arhiva-form">{% csrf_token %}
+      <div><form method="post" enctype="multipart/form-data" action="{% url 'arhiva:akt_add' predmet.pk %}" class="arhiva-form">{% csrf_token %}
         <div class="mb-2"><label class="form-label" for="{{ akt_forma.opis.id_for_label }}">{{ akt_forma.opis.label }}</label>{{ akt_forma.opis }}</div>
-        <div class="row g-2">
-          <div class="col-6"><label class="form-label" for="{{ akt_forma.datum.id_for_label }}">{{ akt_forma.datum.label }}</label>{{ akt_forma.datum }}</div>
-          <div class="col-6"><label class="form-label" for="{{ akt_forma.smer.id_for_label }}">{{ akt_forma.smer.label }}</label>{{ akt_forma.smer }}</div>
+        <div class="arhiva-zavedi-grid">
+          <div class="arhiva-pola"><label class="form-label" for="{{ akt_forma.datum.id_for_label }}">{{ akt_forma.datum.label }}</label>{{ akt_forma.datum }}</div>
+          <div class="arhiva-pola"><label class="form-label" for="{{ akt_forma.smer.id_for_label }}">{{ akt_forma.smer.label }}</label>{{ akt_forma.smer }}</div>
+          <div class="arhiva-siroko"><label class="form-label" for="{{ akt_forma.fajl.id_for_label }}">{{ akt_forma.fajl.label }}</label>{{ akt_forma.fajl }}</div>
         </div>
-        <button class="btn btn-primary btn-sm mt-3" type="submit"><i class="mdi mdi-plus"></i> Upiši akt</button>
+        <button class="btn btn-primary btn-sm arhiva-razmak-gore" type="submit"><i class="mdi mdi-plus"></i> Upiši akt</button>
       </form></div>
     </section>
     {% endif %}
+
+    <section class="arhiva-kartica">
+      <header><span>Istorija</span><span class="arhiva-small">{{ istorija|length }}</span></header>
+      <div>
+        <ul class="arhiva-istorija">
+        {% for i in istorija %}
+          <li><strong>{{ i.get_radnja_display }}</strong> <span class="arhiva-small">{{ i.kada|date:"d.m.Y. H:i" }}{% if i.ko %} · {{ i.ko.get_username }}{% endif %}</span>
+            {% if i.opis %}<div class="opis">{{ i.opis }}</div>{% endif %}</li>
+        {% empty %}
+          <li class="arhiva-small">{% if predmet.izvor == "kancelarko" %}Upis je uvezen iz Kancelarka; istorija se vodi od izmena u aplikaciji.{% else %}Nema zapisa.{% endif %}</li>
+        {% endfor %}
+        </ul>
+      </div>
+    </section>
+
     {% if moze_storno %}
     <section class="arhiva-kartica">
       <header>Storno</header>
       <div><form method="post" action="{% url 'arhiva:predmet_storniraj' predmet.pk %}" class="arhiva-form"
                  onsubmit="return confirm('Stornirati predmet {{ predmet.delovodni_broj }}? Broj se ne koristi ponovo.');">{% csrf_token %}
         <div class="mb-2"><label class="form-label" for="{{ storno_forma.razlog.id_for_label }}">{{ storno_forma.razlog.label }}</label>{{ storno_forma.razlog }}</div>
-        <div class="arhiva-small mb-2">Pogrešan upis se ne briše: broj ostaje u knjizi, sa razlogom storna.</div>
+        <div class="arhiva-small mb-2">Pogrešan upis se ne briše: broj ostaje u knjizi, sa razlogom storna. Pogrešan broj ili OJ ispravlja se stornom i novim upisom.</div>
         <button class="btn btn-outline-danger btn-sm" type="submit"><i class="mdi mdi-cancel"></i> Storniraj</button>
       </form></div>
     </section>

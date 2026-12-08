@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% comment %}Adresar (kao u Kancelarku): firme i lica za prijem i slanje dokumenata.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "fleet/includes/list_styles.html" %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-card-account-mail-outline"></i> Adresar</h1>
+  <p>Firme i lica za „Prijem dokumenta/Firma” i „Slanje dokumenta/Firma”. Novi naziv upisan pri zavođenju sam ulazi u adresar.</p>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <form id="arhiva-adresar-filter" method="get" class="fleet-list-filter mb-0"><div class="arhiva-filter-grid arhiva-adresar-filter">
+    <div><label class="form-label" for="adresar-q">Pretraga</label><input id="adresar-q" class="form-control" type="search" name="q" value="{{ filteri.q }}" placeholder="Naziv, mesto, PIB — latinicom ili ćirilicom" data-auto-filter data-visible-filter></div>
+    <div><label class="form-label" for="adresar-status">Status</label><select id="adresar-status" name="status" class="form-control" data-auto-filter><option value="">Svi</option><option value="aktivni" {% if filteri.status == "aktivni" %}selected{% endif %}>Nude se pri zavođenju</option><option value="neaktivni" {% if filteri.status == "neaktivni" %}selected{% endif %}>Ne nude se</option></select></div>
+    <div><label class="form-label" for="adresar-eadresa">E-adresa</label><select id="adresar-eadresa" name="eadresa" class="form-control" data-auto-filter><option value="">Sve</option><option value="da" {% if filteri.eadresa == "da" %}selected{% endif %}>Sa e-adresom</option></select></div>
+    <a href="{% url 'arhiva:adresar' %}" class="btn btn-outline-secondary"><i class="mdi mdi-filter-remove"></i> Poništi</a>
+  </div></form>
+</div></div>
+
+<section class="arhiva-kartica">
+  <header>
+    <span>Firme <span class="arhiva-small">{{ strana.paginator.count }}{% if strana.paginator.count != ukupno %} od {{ ukupno }}{% endif %}</span></span>
+    {% if moze_novi %}<a class="btn btn-primary btn-sm" href="{% url 'arhiva:adresar_novi' %}"><i class="mdi mdi-plus"></i> Nova firma</a>{% endif %}
+  </header>
+  <div class="p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover table-bordered mb-0 arhiva-tabela kancelarko-tabela">
+      <thead><tr><th>Naziv</th><th>Mesto</th><th>E-adresa</th><th>PIB</th><th>Upisa u delovodniku</th><th>Akcije</th></tr></thead>
+      <tbody>
+      {% for k in strana %}
+        <tr{% if not k.aktivan %} class="text-muted"{% endif %}>
+          <td>{{ k.naziv }}{% if not k.aktivan %} <span class="arhiva-badge muted">ne nudi se</span>{% endif %}{% if k.napomena %}<div class="arhiva-small">{{ k.napomena }}</div>{% endif %}</td>
+          <td>{{ k.mesto }}</td>
+          <td>{{ k.e_adresa }}</td>
+          <td>{{ k.pib }}</td>
+          <td>{{ k.broj_upisa }}</td>
+          <td>{% if moze_izmenu %}<a class="btn btn-outline-primary btn-sm" href="{% url 'arhiva:adresar_izmena' k.pk %}" title="Izmeni"><i class="mdi mdi-pencil"></i></a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Nema pronađenih unosa.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {% if strana.has_other_pages %}
+  <div class="arhiva-stranicenje">
+    <span class="arhiva-small">Prikaz {{ strana.start_index }}–{{ strana.end_index }} od {{ strana.paginator.count }}</span>
+    <ul class="pagination pagination-sm">
+      {% if strana.has_previous %}<li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page={{ strana.previous_page_number }}">Prethodna</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Strana {{ strana.number }} od {{ strana.paginator.num_pages }}</span></li>
+      {% if strana.has_next %}<li class="page-item"><a class="page-link" href="?{{ parametri }}&amp;page={{ strana.next_page_number }}">Sledeća</a></li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+{% include 'mobilni/mobile/_auto_filter_script.html' with form_id='arhiva-adresar-filter' %}
+{% endblock %}

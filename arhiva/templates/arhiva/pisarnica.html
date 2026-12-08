@@ -1,62 +1,65 @@
 {% extends "base.html" %}
 {% comment %}
-Pisarnica: brzi unos ulazne, izlazne i interne pošte u delovodnik. Posle upisa forma ostaje
-otvorena sa istim smerom i OJ; broj se prikazuje u poruci i u spisku današnjih upisa.
+Zavedi dokument u knjigu dokumenata (kao u Kancelarku). Posle upisa forma ostaje otvorena sa istom knjigom i OJ;
+broj se prikazuje u poruci i u spisku današnjih upisa. Firme se biraju iz Adresara ili upisuju nove.
 {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% include "arhiva/_styles.html" %}
-<div class="arhiva-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
-  <div>
-    <h1><i class="mdi mdi-inbox-arrow-down me-2"></i>Pisarnica</h1>
-    <p>Zavođenje pošte u delovodnik. Broj dodeljuje sistem; pogrešan upis se ne briše nego stornira.</p>
-  </div>
-  <a class="btn btn-outline-light btn-sm" href="{% url 'arhiva:delovodnik' %}"><i class="mdi mdi-book-open-page-variant"></i> Knjige dokumenata</a>
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-file-document-edit-outline"></i> Zavedi dokument u knjigu dokumenata</h1>
+  <p>Broj dodeljuje sistem; pogrešan upis se ne briše nego stornira. <a class="text-white" href="{% url 'arhiva:delovodnik' %}"><i class="mdi mdi-book-open-page-variant"></i> Knjige dokumenata</a></p>
 </div>
 
-{% if not ima_oj %}<div class="alert alert-danger py-2"><i class="mdi mdi-alert-octagon"></i> Registar organizacije nema nijedan centar ni OJ, pa predmet nema na koga da se zavede. Registar puni noćna sinhronizacija organizacije (01:40).</div>{% endif %}
-{% if not ima_listu %}<div class="alert alert-warning py-2"><i class="mdi mdi-alert"></i> Lista kategorija još nije uvezena kao aktivna, pa se kategorija ne može izabrati. Zavođenje radi i bez nje.</div>{% endif %}
+{% if not forma.knjige %}
+<div class="arhiva-info uvoz"><i class="mdi mdi-alert"></i> Nema otvorene knjige za zavođenje. Delovodnik tekuće godine je uvezen iz Kancelarka i služi samo za čitanje dok se ne pređe na aplikaciju.{% if moze_novu %} Za probni rad otvorite <a href="{% url 'arhiva:knjiga_nova' %}">probnu knjigu</a>.{% endif %}</div>
+{% else %}
+{% if knjiga %}<div class="arhiva-info{% if knjiga.probna %} uvoz{% endif %}"><i class="mdi mdi-information"></i> {{ knjiga }}{% if knjiga.probna %} — <strong>probna knjiga</strong>, upisi nemaju pravnu snagu{% endif %}. Uključeno je automatsko dodeljivanje brojeva. Sledeći broj: <strong>{{ sledeci_broj }}</strong></div>{% endif %}
+{% if not ima_oj %}<div class="alert alert-danger py-2"><i class="mdi mdi-alert-octagon"></i> Registar organizacije nema nijedan centar ni OJ, pa dokument nema na koga da se zavede. Registar puni noćna sinhronizacija organizacije (01:40).</div>{% endif %}
 
-<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="arhiva-form" novalidate>{% csrf_token %}
   <section class="arhiva-kartica">
-    <header><span>Novi upis</span><span class="arhiva-small">Enter u poslednjem polju zavodi</span></header>
+    <header><span>Novi upis</span><span class="arhiva-small">Polja sa * su obavezna</span></header>
     <div>
       {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
-      <div class="row g-3">
-        <div class="col-12">
-          <div class="arhiva-smer">{% for opcija in forma.smer %}<label>{{ opcija.tag }}{{ opcija.choice_label }}</label>{% endfor %}</div>
-        </div>
-        <div class="col-md-9"><label class="form-label" for="{{ forma.naslov.id_for_label }}">{{ forma.naslov.label }}</label>{{ forma.naslov }}
+      <div class="arhiva-zavedi-grid">
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.naslov.id_for_label }}">{{ forma.naslov.label }} *</label>{{ forma.naslov }}
           {% for e in forma.naslov.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
-        <div class="col-md-3"><label class="form-label" for="{{ forma.datum_zavodjenja.id_for_label }}">{{ forma.datum_zavodjenja.label }}</label>{{ forma.datum_zavodjenja }}</div>
-        <div class="col-md-6"><label class="form-label" for="{{ forma.korespondent.id_for_label }}">{{ forma.korespondent.label }}</label>{{ forma.korespondent }}
-          {% for e in forma.korespondent.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
-        <div class="col-md-3"><label class="form-label" for="{{ forma.mesto.id_for_label }}">{{ forma.mesto.label }}</label>{{ forma.mesto }}</div>
-        <div class="col-md-3"><label class="form-label" for="{{ forma.broj_akta_posiljaoca.id_for_label }}">{{ forma.broj_akta_posiljaoca.label }}</label>{{ forma.broj_akta_posiljaoca }}</div>
-        <div class="col-md-6"><label class="form-label" for="{{ forma.glavna_oj.id_for_label }}">{{ forma.glavna_oj.label }}</label>{{ forma.glavna_oj }}
+        <div><label class="form-label" for="{{ forma.knjiga.id_for_label }}">{{ forma.knjiga.label }} *</label>{{ forma.knjiga }}
+          {% for e in forma.knjiga.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div><label class="form-label" for="{{ forma.datum_zavodjenja.id_for_label }}">{{ forma.datum_zavodjenja.label }} *</label>{{ forma.datum_zavodjenja }}
+          {% for e in forma.datum_zavodjenja.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.glavna_oj.id_for_label }}">{{ forma.glavna_oj.label }} *</label>{{ forma.glavna_oj }}
           {% for e in forma.glavna_oj.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
-        <div class="col-md-3"><label class="form-label" for="{{ forma.datum_akta_posiljaoca.id_for_label }}">{{ forma.datum_akta_posiljaoca.label }}</label>{{ forma.datum_akta_posiljaoca }}</div>
-        <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit"><i class="mdi mdi-content-save"></i> Zavedi</button></div>
-        <div class="col-md-8"><label class="form-label" for="{{ forma.kategorija.id_for_label }}">{{ forma.kategorija.label }}</label>{{ forma.kategorija }}</div>
-        <div class="col-md-4"><label class="form-label" for="{{ forma.napomena.id_for_label }}">{{ forma.napomena.label }}</label>{{ forma.napomena }}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.prijem_firma.id_for_label }}">{{ forma.prijem_firma.label }}</label>{{ forma.prijem_firma }}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.slanje_firma.id_for_label }}">{{ forma.slanje_firma.label }}</label>{{ forma.slanje_firma }}</div>
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.kategorija.id_for_label }}">{{ forma.kategorija.label }}</label>{{ forma.kategorija }}
+          {% if not ima_listu %}<div class="arhiva-small">Lista kategorija još nije uvezena kao aktivna; zavođenje radi i bez kategorije.</div>{% endif %}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.glavni_fajl.id_for_label }}">{{ forma.glavni_fajl.label }}</label>{{ forma.glavni_fajl }}
+          {% for e in forma.glavni_fajl.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.prilozi.id_for_label }}">{{ forma.prilozi.label }}</label>{{ forma.prilozi }}
+          {% for e in forma.prilozi.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-siroko"><label class="form-label" for="{{ forma.napomena.id_for_label }}">{{ forma.napomena.label }}</label>{{ forma.napomena }}</div>
       </div>
+      <div class="arhiva-small arhiva-razmak-gore">„Prijem” popunite za primljeni dokument, „Slanje” za dokument koji se šalje; za interni akt mogu ostati prazni. Firme se nude iz Adresara, a nova se sama upisuje u Adresar.</div>
+      <div class="arhiva-akcije arhiva-razmak-gore"><button class="btn btn-primary" type="submit"><i class="mdi mdi-content-save"></i> Zavedi</button></div>
     </div>
   </section>
 </form>
 
 <section class="arhiva-kartica">
-  <header><span>Danas zavedeno</span><span class="arhiva-small">{{ poslednji|length }} poslednjih</span></header>
+  <header><span>Danas zavedeno{% if knjiga %} u {{ knjiga }}{% endif %}</span><span class="arhiva-small">{{ poslednji|length }} poslednjih</span></header>
   <div class="p-0"><div class="table-responsive">
-    <table class="table table-sm table-hover mb-0 arhiva-tabela">
-      <thead><tr><th>Broj</th><th>Smer</th><th>Predmet</th><th>Pošiljalac / primalac</th><th>OJ</th><th>Vreme</th></tr></thead>
+    <table class="table table-sm table-hover table-bordered mb-0 arhiva-tabela kancelarko-tabela">
+      <thead><tr><th>Broj</th><th>Predmet</th><th>Organizaciona jedinica</th><th>Prijem dokumenta/Firma</th><th>Slanje dokumenta/Firma</th><th>Vreme</th></tr></thead>
       <tbody>
       {% for p in poslednji %}
         <tr class="{% if p.storniran %}arhiva-storno{% endif %}">
-          <td><a class="arhiva-broj" href="{% url 'arhiva:predmet_detail' p.pk %}">{{ p.delovodni_broj }}</a></td>
-          <td><span class="arhiva-badge {{ p.smer }}">{{ p.get_smer_display }}</span></td>
+          <td class="arhiva-broj-kol"><a class="arhiva-broj" href="{% url 'arhiva:predmet_detail' p.pk %}">{{ p.delovodni_broj }}</a></td>
           <td>{{ p.naslov }}</td>
-          <td>{{ p.korespondent|default:"—" }}{% if p.mesto %}<div class="arhiva-small">{{ p.mesto }}</div>{% endif %}</td>
-          <td class="arhiva-small">{{ p.oj_oznaka }}</td>
+          <td class="arhiva-small">{{ p.oj_oznaka|default:p.oj_tekst }}</td>
+          <td>{{ p.prijem_firma }}</td>
+          <td>{{ p.slanje_firma }}</td>
           <td class="arhiva-small">{{ p.zavedeno_at|date:"H:i" }}</td>
         </tr>
       {% empty %}
@@ -66,4 +69,6 @@ otvorena sa istim smerom i OJ; broj se prikazuje u poruci i u spisku današnjih 
     </table>
   </div></div>
 </section>
+{% endif %}
+{% include "arhiva/_adresar_script.html" %}
 {% endblock %}

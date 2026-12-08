@@ -1,0 +1,32 @@
+{% comment %}Polja sa data-adresar dobijaju predloge iz Adresara (latinicom ili ćirilicom); nov naziv se može upisati.{% endcomment %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var adresa = '{% url "arhiva:adresar_predlozi" %}';
+    document.querySelectorAll('input[data-adresar]').forEach(function (polje, i) {
+      var lista = document.createElement('datalist');
+      lista.id = 'arhiva-adresar-' + i;
+      polje.setAttribute('list', lista.id);
+      polje.parentNode.appendChild(lista);
+      var tajmer = null, poslednji = '';
+      polje.addEventListener('input', function () {
+        var upit = polje.value.trim();
+        if (tajmer) { window.clearTimeout(tajmer); }
+        if (upit.length < 2 || upit === poslednji) { return; }
+        tajmer = window.setTimeout(function () {
+          poslednji = upit;
+          fetch(adresa + '?q=' + encodeURIComponent(upit), {credentials: 'same-origin'})
+            .then(function (r) { return r.ok ? r.json() : {nazivi: []}; })
+            .then(function (podaci) {
+              lista.innerHTML = '';
+              (podaci.nazivi || []).forEach(function (naziv) {
+                var opcija = document.createElement('option');
+                opcija.value = naziv;
+                lista.appendChild(opcija);
+              });
+            })
+            .catch(function () {});
+        }, 250);
+      });
+    });
+  });
+</script>

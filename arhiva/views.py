@@ -1,26 +1,33 @@
-"""Arhiva — ekrani: knjige dokumenata i pregled knjige (po uzoru na Kancelarko), pisarnica (brzi unos), detalj
-predmeta, šifarnik kategorija.
+"""Arhiva — ekrani po uzoru na Kancelarko: knjige dokumenata, pregled knjige (izvoz, štampa), zavedi dokument, detalj
+upisa (izmena, podbroj, fajlovi, storno, istorija), adresar; šifarnik kategorija.
 
 `views` samo prikazuje; broj i pravila su u `services.delovodnik`.
 """
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
 
 from arhiva import oj
 from arhiva.access import predmeti
-from arhiva.forms import AktForm, FilterKnjigeForm, PisarnicaForm, StornoForm
-from arhiva.models import EvidencionaKnjiga, GrupaKategorija, Kategorija, Predmet, VerzijaListe
+from arhiva.forms import (AktForm, FilterKnjigeForm, IzmenaForm, KorespondentForm, NovaKnjigaForm, PisarnicaForm,
+                          PrilogForm, StornoForm)
+from arhiva.models import (Akt, EvidencionaKnjiga, GrupaKategorija, Kategorija, Korespondent, Predmet, Prilog,
+                           VerzijaListe)
 from arhiva.pretraga import reci_upita
-from arhiva.services import delovodnik, kancelarko
+from arhiva.services import adresar, delovodnik, kancelarko
+from arhiva.services import prilozi as prilozi_servis
 from core.mixins import RolePermissionRequiredMixin, role_permission_required, user_has_role_permission
 
 
@@ -68,7 +75,8 @@ class KnjigeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
         for k in knjige:
             k.poslednji_broj = getattr(getattr(k, "brojac", None), "poslednji_broj", 0)
         ctx.update(title="Knjige dokumenata", knjige=knjige,
-                   moze_upis=user_has_role_permission(self.request.user, "arhiva:pisarnica"))
+                   moze_upis=user_has_role_permission(self.request.user, "arhiva:pisarnica"),
+                   moze_novu=user_has_role_permission(self.request.user, "arhiva:knjiga_nova"))
         return ctx
 
 
@@ -88,6 +96,8 @@ class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
         self.forma = FilterKnjigeForm(request.GET or None, oj_izbor=self._oj_izbor())
         if request.GET.get("izvoz") == "xlsx":
             return self._izvoz()
+        if request.GET.get("izvoz") == "stampa":
+            return self._stampa()
         return super().get(request, *args, **kwargs)
 
     def _oj_izbor(self):
@@ -106,9 +116,23 @@ class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
                 qs = qs.filter(oj_tekst=f["oj"])
             if f.get("vrsta"):
                 qs = qs.filter(smer=f["vrsta"])
+            if f.get("fajl") == "da":
+                qs = qs.filter(pk__in=Prilog.objects.filter(predmet__knjiga=self.knjiga).values("predmet_id"))
+            elif f.get("fajl") == "ne":
+                qs = qs.exclude(pk__in=Prilog.objects.filter(predmet__knjiga=self.knjiga).values("predmet_id"))
             for rec in reci_upita(f.get("q")):
                 qs = qs.filter(pretraga__icontains=rec)
         return qs
+
+    NAJVISE_ZA_STAMPU = 3000
+
+    def _stampa(self):
+        qs = self._upisi().order_by("osnovni_broj")
+        ukupno = qs.count()
+        redovi = _sa_oznakom_oj(qs[:self.NAJVISE_ZA_STAMPU])
+        return render(self.request, "arhiva/knjiga_stampa.html", {
+            "knjiga": self.knjiga, "redovi": redovi, "ukupno": ukupno, "skraceno": ukupno > self.NAJVISE_ZA_STAMPU,
+            "najvise": self.NAJVISE_ZA_STAMPU, "forma": self.forma, "sada": timezone.localtime()})
 
     def _izvoz(self):
         sadrzaj = kancelarko.izvoz_xlsx(self._upisi().order_by("osnovni_broj"))
@@ -122,6 +146,7 @@ class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
         po_strani = self.forma.cleaned_data.get("po_strani") if self.forma.is_valid() else None
         po_strani = po_strani if po_strani in self.PO_STRANI else 25
         strana = Paginator(self._upisi().order_by("-osnovni_broj"), po_strani).get_page(self.request.GET.get("page"))
+        _dodaj_brojeve(strana.object_list)
         parametri = self.request.GET.copy()
         parametri.pop("page", None)
         parametri.pop("izvoz", None)
@@ -132,42 +157,70 @@ class KnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredM
                    ukupno=knjiga.predmeti.count(),
                    samo_citanje=knjiga.istorijska or knjiga.zakljucena,
                    moze_upis=(user_has_role_permission(self.request.user, "arhiva:pisarnica")
-                              and not knjiga.istorijska and not knjiga.zakljucena
-                              and knjiga.godina == timezone.localdate().year))
+                              and knjiga.otvorena_za_upis))
         return ctx
 
 
+def _dodaj_brojeve(predmeti_):
+    """Broj akata (podbrojeva) i fajlova po upisu, jednim upitom za celu stranu."""
+    predmeti_ = list(predmeti_)
+    ids = [p.pk for p in predmeti_]
+    # order_by() briše podrazumevani redosled modela (preko upisa i godine knjige): SQL Server ne dozvoljava u ORDER BY
+    # kolonu koje nema u GROUP BY (greška 8127), a SQLite u testovima to propušta.
+    akti = dict(Akt.objects.filter(predmet_id__in=ids).order_by().values_list("predmet_id").annotate(n=Count("pk")))
+    fajlovi = dict(Prilog.objects.filter(predmet_id__in=ids).order_by().values_list("predmet_id").annotate(n=Count("pk")))
+    for p in predmeti_:
+        p.broj_akata, p.broj_fajlova = akti.get(p.pk, 0), fajlovi.get(p.pk, 0)
+    return predmeti_
+
+
 class PisarnicaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
-    """Brzi unos pošte. Posle upisa forma ostaje otvorena sa istim smerom i OJ, za sledeći akt."""
+    """Zavedi dokument u knjigu dokumenata (kao u Kancelarku). Posle upisa forma ostaje otvorena sa istom knjigom i
+    OJ, za sledeći dokument (oko 60 upisa dnevno)."""
 
     template_name = "arhiva/pisarnica.html"
     SESIJA = "arhiva_pisarnica_poslednje"
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        forma = kwargs.get("forma") or PisarnicaForm(initial=self.request.session.get(self.SESIJA, {}))
+        pocetno = dict(self.request.session.get(self.SESIJA, {}))
+        if (self.request.GET.get("knjiga") or "").isdigit():
+            pocetno["knjiga"] = self.request.GET["knjiga"]
+        forma = kwargs.get("forma") or PisarnicaForm(initial=pocetno)
+        knjiga = forma.knjige.get(str(forma["knjiga"].value() or "")) or next(iter(forma.knjige.values()), None)
         danas = timezone.localdate()
-        poslednji = _sa_oznakom_oj(_vidljivi(self.request.user).filter(datum_zavodjenja=danas).order_by("-zavedeno_at")[:15])
-        ctx.update(title="Pisarnica", forma=forma, poslednji=poslednji, ima_oj=len(forma.fields["glavna_oj"].choices) > 1,
-                   ima_listu=VerzijaListe.objects.filter(aktivna=True).exists())
+        poslednji = []
+        if knjiga:
+            poslednji = _sa_oznakom_oj(_vidljivi(self.request.user).filter(knjiga=knjiga, datum_zavodjenja=danas)
+                                       .order_by("-zavedeno_at")[:15])
+        brojac = getattr(knjiga, "brojac", None) if knjiga else None
+        ctx.update(title="Zavedi dokument", forma=forma, poslednji=poslednji, knjiga=knjiga,
+                   sledeci_broj=(brojac.poslednji_broj if brojac else 0) + 1,
+                   ima_oj=len(forma.fields["glavna_oj"].choices) > 1,
+                   ima_listu=VerzijaListe.objects.filter(aktivna=True).exists(),
+                   moze_novu=user_has_role_permission(self.request.user, "arhiva:knjiga_nova"))
         return ctx
 
     def post(self, request, *args, **kwargs):
-        forma = PisarnicaForm(request.POST)
+        forma = PisarnicaForm(request.POST, request.FILES)
         if forma.is_valid():
             f = forma.cleaned_data
             try:
                 predmet = delovodnik.zavedi(
-                    datum=f["datum_zavodjenja"], naslov=f["naslov"], smer=f["smer"], glavna_oj=f["glavna_oj"],
-                    zaveo=request.user, korespondent=f["korespondent"], mesto=f["mesto"],
-                    broj_akta_posiljaoca=f["broj_akta_posiljaoca"], datum_akta_posiljaoca=f["datum_akta_posiljaoca"],
-                    kategorija=f["kategorija"], napomena=f["napomena"])
+                    knjiga=f["knjiga"], datum=f["datum_zavodjenja"], naslov=f["naslov"], glavna_oj=f["glavna_oj"],
+                    zaveo=request.user, prijem_firma=f["prijem_firma"], slanje_firma=f["slanje_firma"],
+                    kategorija=f["kategorija"], napomena=f["napomena"], glavni_fajl=f.get("glavni_fajl"),
+                    prilozi=f.get("prilozi") or [])
             except ValidationError as exc:
                 forma.add_error(None, "; ".join(exc.messages))
             else:
-                request.session[self.SESIJA] = {"smer": f["smer"], "glavna_oj": str(f["glavna_oj"].pk)}
-                messages.success(request, f"Zavedeno pod brojem {predmet.delovodni_broj}: {predmet.naslov}")
-                return redirect("arhiva:pisarnica")
+                request.session[self.SESIJA] = {"knjiga": str(f["knjiga"].pk), "glavna_oj": str(f["glavna_oj"].pk)}
+                fajlova = len(getattr(predmet, "novi_prilozi", []))
+                messages.success(request, f"Zavedeno pod brojem {predmet.delovodni_broj}: {predmet.naslov}"
+                                 + (f" (fajlova: {fajlova})" if fajlova else ""))
+                for poruka in prilozi_servis.isti_fajlovi(getattr(predmet, "novi_prilozi", [])):
+                    messages.warning(request, poruka)
+                return redirect(f"{reverse('arhiva:pisarnica')}?knjiga={f['knjiga'].pk}")
         return self.render_to_response(self.get_context_data(forma=forma), status=400)
 
 
@@ -178,15 +231,21 @@ class PredmetDetailView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRe
         ctx = super().get_context_data(**kwargs)
         predmet = get_object_or_404(_vidljivi(self.request.user), pk=self.kwargs["pk"])
         user = self.request.user
+        otvorena = predmet.knjiga.otvorena_za_upis
+        moze = {kod: user_has_role_permission(user, f"arhiva:{kod}")
+                for kod in ("akt_add", "predmet_storniraj", "predmet_izmena", "prilog_dodaj")}
         ctx.update(title=f"Predmet {predmet.delovodni_broj}", predmet=predmet,
-                   akti=predmet.akti.select_related("zaveo").order_by("podbroj"),
+                   akti=predmet.akti.select_related("zaveo").prefetch_related("prilozi").order_by("podbroj"),
+                   prilozi=predmet.prilozi.select_related("akt", "dodao"),
+                   istorija=predmet.istorija.select_related("ko"),
                    oj=_sa_oznakom_oj([predmet])[0].oj_oznaka,
                    akt_forma=kwargs.get("akt_forma") or AktForm(), storno_forma=kwargs.get("storno_forma") or StornoForm(),
-                   samo_citanje=predmet.knjiga.istorijska or predmet.knjiga.zakljucena,
-                   moze_akt=(user_has_role_permission(user, "arhiva:akt_add") and not predmet.storniran
-                             and not predmet.knjiga.istorijska and not predmet.knjiga.zakljucena),
-                   moze_storno=(user_has_role_permission(user, "arhiva:predmet_storniraj") and not predmet.storniran
-                                and not predmet.knjiga.istorijska))
+                   prilog_forma=PrilogForm(),
+                   samo_citanje=not otvorena,
+                   moze_akt=moze["akt_add"] and not predmet.storniran and otvorena,
+                   moze_storno=moze["predmet_storniraj"] and not predmet.storniran and not predmet.knjiga.istorijska,
+                   moze_izmenu=moze["predmet_izmena"] and not predmet.storniran and otvorena,
+                   moze_prilog=moze["prilog_dodaj"] and not predmet.storniran and otvorena)
         return ctx
 
 
@@ -199,10 +258,14 @@ def _predmet(request, pk):
 @role_permission_required()
 def akt_add(request, pk):
     predmet = _predmet(request, pk)
-    forma = AktForm(request.POST)
+    forma = AktForm(request.POST, request.FILES)
     if forma.is_valid():
+        podaci = dict(forma.cleaned_data)
+        fajl = podaci.pop("fajl", None)
         try:
-            akt = delovodnik.dodaj_podbroj(predmet, zaveo=request.user, **forma.cleaned_data)
+            if fajl:
+                prilozi_servis.proveri(fajl)
+            akt = delovodnik.dodaj_podbroj(predmet, zaveo=request.user, fajl=fajl, **podaci)
         except ValidationError as exc:
             messages.error(request, "; ".join(exc.messages))
         else:
@@ -228,6 +291,157 @@ def predmet_storniraj(request, pk):
     else:
         messages.error(request, "Unesite razlog storna.")
     return redirect("arhiva:predmet_detail", pk=predmet.pk)
+
+
+@login_required
+@role_permission_required()
+def predmet_izmena(request, pk):
+    """Izmena upisa (samo arhivar, O-11): predmet, firme, kategorija, napomena. Svaka izmena ide u istoriju."""
+    predmet = _predmet(request, pk)
+    forma = IzmenaForm(request.POST or None, predmet=predmet)
+    if request.method == "POST" and forma.is_valid():
+        try:
+            _, promene = delovodnik.izmeni(predmet, ko=request.user, **forma.cleaned_data)
+        except ValidationError as exc:
+            forma.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, f"Upis {predmet.delovodni_broj} je izmenjen." if promene else "Nema izmena.")
+            return redirect("arhiva:predmet_detail", pk=predmet.pk)
+    return render(request, "arhiva/predmet_izmena.html", {
+        "title": f"Izmena upisa {predmet.delovodni_broj}", "predmet": predmet, "forma": forma,
+        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)
+
+
+@login_required
+@require_POST
+@role_permission_required()
+def prilog_dodaj(request, pk):
+    predmet = _predmet(request, pk)
+    forma = PrilogForm(request.POST, request.FILES)
+    if not forma.is_valid():
+        for greske in forma.errors.values():
+            messages.error(request, " ".join(greske))
+        return redirect("arhiva:predmet_detail", pk=predmet.pk)
+    if not predmet.knjiga.otvorena_za_upis or predmet.storniran:
+        messages.error(request, "U ovaj upis se ne dodaju fajlovi (knjiga je samo za čitanje ili je upis storniran).")
+        return redirect("arhiva:predmet_detail", pk=predmet.pk)
+    fajlovi = forma.cleaned_data["fajlovi"]
+    try:
+        with transaction.atomic():
+            glavni = forma.cleaned_data["glavni"] and not predmet.prilozi.filter(glavni=True).exists()
+            dodati = prilozi_servis.dodaj_sve(predmet, glavni_fajl=fajlovi[0] if glavni else None,
+                                              prilozi=fajlovi[1:] if glavni else fajlovi, ko=request.user)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, f"Dodato fajlova: {len(dodati)}.")
+        for poruka in prilozi_servis.isti_fajlovi(dodati):
+            messages.warning(request, poruka)
+    return redirect("arhiva:predmet_detail", pk=predmet.pk)
+
+
+@login_required
+@role_permission_required("arhiva:predmet_detail")
+def prilog(request, pk):
+    """Fajl upisa: PDF i slike se otvaraju u pregledaču, ostalo se preuzima. Obuhvat kao za upis (inače 404)."""
+    p = get_object_or_404(Prilog.objects.select_related("predmet"), pk=pk,
+                          predmet__in=_vidljivi(request.user).values("pk"))
+    try:
+        otvoren = p.fajl.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("Fajl nije pronađen u skladištu.")
+    u_pregledacu = p.naziv.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")) and request.GET.get("preuzmi") != "1"
+    return FileResponse(otvoren, filename=p.naziv, as_attachment=not u_pregledacu)
+
+
+class NovaKnjigaView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Nova knjiga dokumenata (Kancelarko: Knjige dokumenata „+”): delovodnik za novu godinu ili probna knjiga."""
+
+    template_name = "arhiva/knjiga_nova.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx.update(title="Nova knjiga dokumenata", forma=kwargs.get("forma") or NovaKnjigaForm())
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        forma = NovaKnjigaForm(request.POST)
+        if forma.is_valid():
+            f = forma.cleaned_data
+            try:
+                knjiga = delovodnik.nova_knjiga(godina=f["godina"], probna=f["probna"], naziv=f["naziv"], ko=request.user)
+            except ValidationError as exc:
+                forma.add_error(None, "; ".join(exc.messages))
+            else:
+                messages.success(request, f"Otvorena je knjiga „{knjiga}”.")
+                return redirect("arhiva:knjiga", pk=knjiga.pk)
+        return self.render_to_response(self.get_context_data(forma=forma), status=400)
+
+
+class AdresarView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
+    """Adresar (kao u Kancelarku): firme i lica za prijem i slanje dokumenata."""
+
+    template_name = "arhiva/adresar.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        g = self.request.GET
+        qs = Korespondent.objects.all()
+        for rec in reci_upita(g.get("q")):
+            qs = qs.filter(pretraga__icontains=rec)
+        if g.get("status") == "aktivni":
+            qs = qs.filter(aktivan=True)
+        elif g.get("status") == "neaktivni":
+            qs = qs.filter(aktivan=False)
+        if g.get("eadresa") == "da":
+            qs = qs.exclude(e_adresa="")
+        strana = Paginator(qs.order_by("naziv"), 50).get_page(g.get("page"))
+        upisa = adresar.broj_upisa(k.naziv for k in strana.object_list)
+        for k in strana.object_list:
+            k.broj_upisa = upisa.get(k.naziv, 0)
+        parametri = g.copy()
+        parametri.pop("page", None)
+        ctx.update(title="Adresar", strana=strana, parametri=parametri.urlencode(), ukupno=Korespondent.objects.count(),
+                   filteri={"q": g.get("q", ""), "status": g.get("status", ""), "eadresa": g.get("eadresa", "")},
+                   moze_izmenu=user_has_role_permission(self.request.user, "arhiva:adresar_izmena"),
+                   moze_novi=user_has_role_permission(self.request.user, "arhiva:adresar_novi"))
+        return ctx
+
+
+def _korespondent_forma(request, korespondent=None):
+    forma = KorespondentForm(request.POST or None, instance=korespondent)
+    if request.method == "POST" and forma.is_valid():
+        k = forma.save(commit=False)
+        if korespondent is None:
+            k.kreirao = request.user
+        k.save()
+        messages.success(request, f"Sačuvano: {k.naziv}.")
+        return redirect(f"{reverse('arhiva:adresar')}?q={quote(k.naziv)}")
+    naslov = f"Adresar: {korespondent.naziv}" if korespondent else "Adresar: nova firma"
+    upisa = adresar.broj_upisa([korespondent.naziv]).get(korespondent.naziv, 0) if korespondent else 0
+    return render(request, "arhiva/korespondent.html", {
+        "title": naslov, "forma": forma, "korespondent": korespondent, "broj_upisa": upisa,
+        "current_app": "arhiva", "sidebar_template": "sidebar_arhiva.html"}, status=400 if forma.errors else 200)
+
+
+@login_required
+@role_permission_required()
+def adresar_novi(request):
+    return _korespondent_forma(request)
+
+
+@login_required
+@role_permission_required()
+def adresar_izmena(request, pk):
+    return _korespondent_forma(request, get_object_or_404(Korespondent, pk=pk))
+
+
+@login_required
+def adresar_predlozi(request):
+    """Nazivi iz adresara za polja „Prijem” i „Slanje” (JSON). Za one koji zavode ili menjaju upise."""
+    if not any(user_has_role_permission(request.user, kod) for kod in ("arhiva:pisarnica", "arhiva:predmet_izmena")):
+        raise PermissionDenied("Nemate potrebnu dozvolu za pristup.")
+    return JsonResponse({"nazivi": adresar.predlozi(request.GET.get("q", ""))}, json_dumps_params={"ensure_ascii": False})
 
 
 class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):

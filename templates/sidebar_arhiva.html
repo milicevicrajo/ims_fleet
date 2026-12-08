@@ -3,14 +3,19 @@
   <div class="scroll-sidebar">
     <nav class="sidebar-nav">
       <ul id="sidebarnav" class="pt-4">
-        {% if arhiva_permissions.pisarnica %}<li class="sidebar-item">
-          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:pisarnica' %}">
-            <i class="mdi mdi-inbox-arrow-down"></i><span class="hide-menu">Pisarnica</span>
-          </a>
-        </li>{% endif %}
         {% if arhiva_permissions.delovodnik %}<li class="sidebar-item">
           <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:delovodnik' %}">
             <i class="mdi mdi-book-open-page-variant"></i><span class="hide-menu">Knjige dokumenata</span>
+          </a>
+        </li>{% endif %}
+        {% if arhiva_permissions.pisarnica %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:pisarnica' %}">
+            <i class="mdi mdi-file-document-edit-outline"></i><span class="hide-menu">Zavedi dokument</span>
+          </a>
+        </li>{% endif %}
+        {% if arhiva_permissions.adresar %}<li class="sidebar-item">
+          <a class="sidebar-link waves-effect waves-dark sidebar-link" href="{% url 'arhiva:adresar' %}">
+            <i class="mdi mdi-card-account-mail-outline"></i><span class="hide-menu">Adresar</span>
           </a>
         </li>{% endif %}
         {% if arhiva_permissions.kategorije %}<li class="sidebar-item">

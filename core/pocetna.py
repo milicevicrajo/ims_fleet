@@ -37,7 +37,7 @@ MODULI = [
     ("mobilni", "Mobilni telefoni", "mdi-cellphone", "mobilni:mobile_dashboard", "mobilni:mobile_dashboard",
      "Brojevi, potrošnja i obustave zaposlenima za mobilnu telefoniju."),
     ("arhiva", "Arhiva", "mdi-archive", "arhiva:delovodnik", "arhiva:delovodnik",
-     "Knjige dokumenata (delovodnik), pisarnica i lista kategorija."),
+     "Knjige dokumenata (delovodnik), zavođenje, adresar i lista kategorija."),
     ("dokumentacija_sm", "Dokumentacija SM", "mdi-file-certificate-outline", "dokumentacija_sm:spisak",
      "dokumentacija_sm:spisak",
      "Važeća dokumentacija sistema menadžmenta: politike, poslovnici, procedure, uputstva i obrasci."),

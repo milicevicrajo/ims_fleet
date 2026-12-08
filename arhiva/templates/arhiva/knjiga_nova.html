@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% comment %}Nova knjiga dokumenata: delovodnik za novu godinu ili probna knjiga za probni rad.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "arhiva/_styles.html" %}
+<div class="arhiva-hero">
+  <h1><i class="mdi mdi-book-plus-outline"></i> Nova knjiga dokumenata</h1>
+  <p><a class="text-white" href="{% url 'arhiva:delovodnik' %}"><i class="mdi mdi-arrow-left"></i> Knjige dokumenata</a></p>
+</div>
+<div class="arhiva-info"><i class="mdi mdi-information"></i> Delovodnik Instituta je jedan za godinu i brojevi kreću od 1. Probna knjiga ima svoj niz brojeva i služi za probni rad — upisi u njoj nemaju pravnu snagu.</div>
+<form method="post" class="arhiva-form" novalidate>{% csrf_token %}
+  <section class="arhiva-kartica">
+    <header>Knjiga</header>
+    <div>
+      {% if forma.non_field_errors %}<div class="alert alert-danger py-2">{{ forma.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="arhiva-zavedi-grid">
+        <div><label class="form-label" for="{{ forma.godina.id_for_label }}">{{ forma.godina.label }} *</label>{{ forma.godina }}
+          {% for e in forma.godina.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>
+        <div class="arhiva-pola"><label class="form-label" for="{{ forma.naziv.id_for_label }}">{{ forma.naziv.label }}</label>{{ forma.naziv }}</div>
+        <div class="arhiva-siroko"><div class="form-check">{{ forma.probna }} <label class="form-check-label" for="{{ forma.probna.id_for_label }}">{{ forma.probna.label }}</label></div></div>
+      </div>
+      <div class="arhiva-akcije arhiva-razmak-gore"><button class="btn btn-primary" type="submit"><i class="mdi mdi-plus"></i> Otvori knjigu</button></div>
+    </div>
+  </section>
+</form>
+{% endblock %}

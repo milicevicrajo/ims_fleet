@@ -1,0 +1,47 @@
+{% comment %}Štampa knjige dokumenata (iste kolone kao pregled, uz primenjene filtere). Otvara se u novoj kartici.{% endcomment %}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <title>{{ knjiga }} — štampa</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font: 10pt Arial, sans-serif; color: #111; margin: 0; }
+    h1 { font-size: 14pt; margin: 0 0 2mm; }
+    .podnaslov { color: #555; font-size: 9pt; margin-bottom: 4mm; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #999; padding: 2px 4px; vertical-align: top; text-align: left; }
+    th { background: #e8eef4; font-weight: bold; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    .broj { white-space: nowrap; font-weight: bold; }
+    .storno td { color: #777; text-decoration: line-through; }
+    .upozorenje { border: 1px solid #d9a400; background: #fff8e1; padding: 2mm 3mm; margin-bottom: 3mm; }
+    .dugmad { margin-bottom: 4mm; }
+    @media print { .dugmad { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="dugmad"><button type="button" onclick="window.print()">Štampaj</button></div>
+  <h1>{{ knjiga }}{% if knjiga.probna %} (probna knjiga){% endif %}</h1>
+  <div class="podnaslov">Institut IMS · upisa: {{ ukupno }}{% if forma.data.q or forma.data.od or forma.data.do or forma.data.oj or forma.data.vrsta or forma.data.fajl %} (uz filtere){% endif %} · odštampano {{ sada|date:"d.m.Y. H:i" }}</div>
+  {% if skraceno %}<div class="upozorenje">Prikazano je prvih {{ najvise }} upisa od {{ ukupno }}. Suzite izbor filterima (npr. datum od–do) ili koristite izvoz u Excel.</div>{% endif %}
+  <table>
+    <thead><tr><th>Broj – Podbroj</th><th>Predmet</th><th>Datum zavođenja</th><th>Organizaciona jedinica</th><th>Prijem dokumenta/Firma</th><th>Slanje dokumenta/Firma</th></tr></thead>
+    <tbody>
+    {% for p in redovi %}
+      <tr{% if p.storniran %} class="storno"{% endif %}>
+        <td class="broj">{{ p.osnovni_broj }}</td>
+        <td>{{ p.naslov }}{% if p.storniran %} (storniran: {{ p.razlog_storna }}){% endif %}</td>
+        <td>{% if not p.prazan %}{{ p.datum_zavodjenja|date:"d.m.Y" }}{% endif %}</td>
+        <td>{{ p.oj_tekst }}</td>
+        <td>{{ p.prijem_firma }}</td>
+        <td>{{ p.slanje_firma }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6">Nema pronađenih unosa.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

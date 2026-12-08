@@ -27,7 +27,7 @@ from django.utils import timezone
 
 from arhiva.models import Akt, BrojacKnjige, EvidencionaKnjiga, Predmet, Smer
 from arhiva.pretraga import tekst_pretrage
-from arhiva.services.delovodnik import formatiraj_broj, knjiga_za, zakljuci_knjigu
+from arhiva.services.delovodnik import formatiraj_broj, knjiga_za, smer_iz_firmi, zakljuci_knjigu
 
 KOLONE = (
     "Nazivi glavnih fajlova",
@@ -183,11 +183,7 @@ def procitaj(putanja) -> list[Red]:
 
 
 def smer_reda(red):
-    if red.slanje:
-        return Smer.IZLAZNI
-    if red.prijem and not _BROJ.fullmatch(red.prijem):
-        return Smer.ULAZNI
-    return Smer.INTERNI
+    return smer_iz_firmi(red.prijem, red.slanje)
 
 
 def _cvorovi_registra(sifre):
