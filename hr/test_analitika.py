@@ -153,7 +153,8 @@ class AnalitikaTests(TestCase):
         excel = self.client.get(reverse("hr:analitika"), {"izvoz": "xlsx"})
         knjiga = load_workbook(BytesIO(excel.content))
         self.assertEqual(knjiga.sheetnames, ["Sažetak", "Starost", "Stručna sprema", "Starost po spremi",
-                                             "Staž u Institutu", "Organizacione jedinice", "Radni odnos", "Razvrstavanje"])
+                                             "Staž u Institutu", "Organizacione jedinice", "Radni odnos",
+                                             "Prijem za stalno", "Razvrstavanje"])
         self.assertEqual(knjiga["Sažetak"]["B6"].value, 4)
 
 
@@ -194,3 +195,71 @@ class AnalitikaDozvoleTests(TestCase):
         self.assertEqual(set(pravna.permissions.filter(code__startswith="hr:").values_list("code", flat=True)),
                          {"hr:analitika", "hr:analitika_view_all", "hr:rodna_ravnopravnost", "hr:rodna_organi"})
         self.assertTrue(kadrovi.permissions.filter(code="hr:rodna_ravnopravnost").exists())
+
+
+class PrijemZaStalnoTests(TestCase):
+    """Od 09.12.2026.: prijem za stalno (ugovor na neodređeno) po godinama, ceo Institut uz analitika_view_all."""
+
+    def setUp(self):
+        from .models import UgovorZaposlenog
+
+        self.dan = datetime.date(2026, 12, 9)
+        a, b = zaposleni(1, pol="F"), zaposleni(2, pol="M")
+        bivsi = zaposleni(3, pol="M", aktivan=False)
+
+        def period(e, rb, od, neodredjeno, aktivan=True, code=None, kategorija="radni_odnos", ime=""):
+            UgovorZaposlenog.objects.create(
+                employee_code=code or e.employee_code, redni_broj=rb, employee=e, datum_od=od,
+                na_neodredjeno=neodredjeno, radnik_aktivan=aktivan, kategorija=kategorija, ime_prezime=ime)
+
+        period(a, 1, datetime.date(2022, 3, 1), False)          # određeno, pa
+        period(a, 2, datetime.date(2024, 3, 1), True, ime="Ana Anić")  # za stalno 2024 — prevedena
+        period(b, 1, datetime.date(2024, 9, 1), True, ime="Bora Borić")  # odmah na neodređeno 2024
+        period(bivsi, 1, datetime.date(2019, 1, 1), True, aktivan=False)  # otišao, ali je primljen 2019
+        period(None, 1, datetime.date(1900, 1, 1), True, code=99)         # datum nije upisan, nije u Floti
+        period(b, 9, datetime.date(2025, 1, 1), True, kategorija="van_radnog_odnosa")  # ne broji se
+
+    def test_obracun_po_godinama(self):
+        from .models import UgovorZaposlenog
+        from .services.analitika import prijemi_za_stalno
+
+        periodi = UgovorZaposlenog.objects.filter(kategorija="radni_odnos").values_list(
+            "employee_code", "datum_od", "na_neodredjeno", "radnik_aktivan", "employee__gender", "ime_prezime")
+        p = prijemi_za_stalno(periodi, self.dan)
+        godine = {r["godina"]: r for r in p["godine"]}
+        self.assertEqual(list(godine), [2024, 2019])
+        self.assertEqual({k: godine[2024][k] for k in ("ukupno", "prevedeno", "odmah", "zene", "muski", "radi")},
+                         {"ukupno": 2, "prevedeno": 1, "odmah": 1, "zene": 1, "muski": 1, "radi": 2})
+        self.assertEqual((godine[2019]["ukupno"], godine[2019]["radi"]), (1, 0))  # bivši radnik se broji
+        self.assertEqual((p["nepoznat"]["ukupno"], p["ukupno"]), (1, 4))
+        self.assertEqual((p["od_godine5"], p["poslednjih5"]), (2022, 2))
+        self.assertEqual([r["godina"] for r in p["grafikon"]][-1], 2026)
+        self.assertEqual(len(p["grafikon"]), 15)
+        # Spisak primljenih po godini, po datumu prijema; bez imena u bazi — šifra radnika.
+        self.assertEqual([(o["ime"], o["datum"], o["prevedeno"], o["radi"]) for o in godine[2024]["osobe"]],
+                         [("Ana Anić", datetime.date(2024, 3, 1), True, True),
+                          ("Bora Borić", datetime.date(2024, 9, 1), False, True)])
+        self.assertEqual([(o["ime"], o["datum"]) for o in p["nepoznat"]["osobe"]], [("šifra 99", None)])
+        # Bez imena (stari poziv sa pet polja) spisak i dalje radi.
+        bez_imena = prijemi_za_stalno([t[:5] for t in periodi], self.dan)
+        self.assertEqual(bez_imena["godine"][0]["osobe"][0]["ime"], "šifra 1")
+
+    @override_settings(ALLOWED_HOSTS=["testserver"], PRAVA_PO_REGISTRU={"kadrovi": True})
+    def test_ceo_institut_samo_uz_analitika_view_all(self):
+        self.client.force_login(korisnik("bez-obuhvata", "hr:analitika"))
+        p = self.client.get(reverse("hr:analitika")).context["a"]["prijemi"]
+        self.assertEqual((p["obuhvat"], p["ukupno"]), ("vaš obuhvat", 0))
+        self.client.force_login(korisnik("pravnik", "hr:analitika", "hr:analitika_view_all"))
+        odgovor = self.client.get(reverse("hr:analitika"))
+        p = odgovor.context["a"]["prijemi"]
+        self.assertEqual((p["obuhvat"], p["ukupno"]), ("ceo Institut", 4))
+        self.assertContains(odgovor, "Prijem za stalno po godinama")
+        self.assertContains(odgovor, "Spisak primljenih po godinama")
+        self.assertContains(odgovor, "<td>Ana Anić</td><td>01.03.2024.</td><td>prevedeno sa određenog</td>", html=False)
+        self.assertContains(odgovor, "2024. <span")
+        pdf = self.client.get(reverse("hr:analitika"), {"izvoz": "pdf"})
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+        knjiga = load_workbook(BytesIO(self.client.get(reverse("hr:analitika"), {"izvoz": "xlsx"}).content))
+        list_ = knjiga["Prijem za stalno"]
+        vrednosti = [[c.value for c in red] for red in list_.iter_rows() if red[0].value in (2019, 2024)]
+        self.assertEqual(vrednosti, [[2019, 1, 0, 1, 0, 1, 0], [2024, 2, 1, 1, 1, 1, 2]])

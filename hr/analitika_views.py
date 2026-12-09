@@ -12,7 +12,7 @@ from .access import visible_employees
 from .forms import ClanOrganaForm
 from .models import ClanOrgana
 from .services import analitika_izvoz, analitika_pdf
-from .services.analitika import analitika
+from .services.analitika import analitika, prijemi_za_stalno
 from .services.osobe import jedan_po_osobi
 
 
@@ -34,10 +34,27 @@ class AnalitikaView(RolePermissionRequiredMixin, LoginRequiredMixin, TemplateVie
             qs = qs.filter(uslov)
         return qs, oj
 
+    def prijemi(self, danas):
+        """Prijem za stalno: ceo Institut uz `hr:analitika_view_all`, inače obuhvat korisnika (i bivši radnici).
+        Ne zavisi od izbora OJ — OJ u vreme prijema se ne zna pouzdano."""
+        from .models import UgovorZaposlenog
+
+        sve = user_has_role_permission(self.request.user, "hr:analitika_view_all")
+        periodi = UgovorZaposlenog.objects.filter(u_izvoru=True, kategorija=UgovorZaposlenog.Kategorija.RADNI_ODNOS)
+        if not sve:
+            periodi = periodi.filter(employee__in=self.vidljivi().values("pk"))
+        p = prijemi_za_stalno(periodi.order_by().values_list(
+            "employee_code", "datum_od", "na_neodredjeno", "radnik_aktivan", "employee__gender",
+            "ime_prezime"), danas)
+        p["obuhvat"] = "ceo Institut" if sve else "vaš obuhvat"
+        return p
+
     def get(self, request, *args, **kwargs):
         qs, oj = self.zaposleni()
         # Jedan čovek = jedan zapis, i kad ima više aktivnih brojeva radnika (radni odnos + van radnog odnosa).
-        a = analitika(jedan_po_osobi(qs.select_related("org_node")), timezone.localdate())
+        danas = timezone.localdate()
+        a = analitika(jedan_po_osobi(qs.select_related("org_node")), danas)
+        a["prijemi"] = self.prijemi(danas)
         filteri = f"Aktivni zaposleni · OJ {oj}" if oj else "Svi aktivni zaposleni u vašem obuhvatu"
         izvoz = request.GET.get("izvoz")
         if izvoz == "xlsx":

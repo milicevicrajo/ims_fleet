@@ -191,6 +191,32 @@ class ListaTests(TestCase):
         self.assertTrue(lista._isti_naziv("Projektna dokumentacija u poslovima u eksploataciji",
                                           "Projektna dokumentacija po poslovima u eksploataciji"))
 
+    def test_ispravke_kucanja_ne_menjaju_smisao(self):
+        self.assertEqual(lista.ispravi_kucanje("Predlog i rešenja o postavljenju direkora,"),
+                         "Predlog i rešenja o postavljenju direktora")
+        self.assertEqual(lista.ispravi_kucanje("Ugovori o zakupu ( po prestanku zakupa)"), "Ugovori o zakupu (po prestanku zakupa)")
+        self.assertEqual(lista.ispravi_kucanje("PP PDV (od 2014. u elektronskom obliku"), "PP PDV (od 2014. u elektronskom obliku)")
+        self.assertEqual(lista.ispravi_kucanje("Takse, povraćaj, žalbe na takse i sl.)"), "Takse, povraćaj, žalbe na takse i sl.")
+        self.assertEqual(lista.ispravi_kucanje("Projekti,planovi, elaborati"), "Projekti, planovi, elaborati")
+        self.assertEqual(lista.ispravi_kucanje("Zapisnici i oduke"), "Zapisnici i odluke")
+        self.assertEqual(lista.ispravi_kucanje("Proizvoduke"), "Proizvoduke")  # samo cele reči
+        self.assertEqual([lista.ispravi_rok(r) for r in ("5 godine", "3 godina", "22 godina", "12 godine", "Trajno",
+                                                          "6 godina od dana prestanka važenja")],
+                         ["5 godina", "3 godine", "22 godine", "12 godina", "Trajno", "6 godina od dana prestanka važenja"])
+
+    def test_uvoz_ispravlja_kucanje_a_cuva_brojeve_i_duplikate(self):
+        verzija = lista.uvezi(lista.procitaj(self.docx), naziv="Lista", aktivna=True)
+        self.assertEqual(Kategorija.objects.get(verzija=verzija, redni_broj=6).rok_tekst, "5 godina")  # bilo „5 godine”
+        self.assertEqual(sorted(verzija.kategorije.values_list("redni_broj", flat=True)), list(range(1, 14)))
+        self.assertEqual(Kategorija.objects.get(verzija=verzija, redni_broj=3).duplikat_od.redni_broj, 2)
+        Kategorija.objects.filter(verzija=verzija, redni_broj=1).update(naziv="Akt o osnivanju,")
+        izmene = lista.ispravi_verziju(verzija, sacuvaj=False)
+        self.assertEqual(izmene, [("1.", "Akt o osnivanju,", "Akt o osnivanju")])
+        self.assertEqual(Kategorija.objects.get(verzija=verzija, redni_broj=1).naziv, "Akt o osnivanju,")  # proba
+        lista.ispravi_verziju(verzija)
+        self.assertEqual(Kategorija.objects.get(verzija=verzija, redni_broj=1).naziv, "Akt o osnivanju")
+        self.assertEqual(lista.ispravi_verziju(verzija), [])
+
     def test_uvoz_i_izvestaj(self):
         stavke = lista.procitaj(self.docx)
         verzija = lista.uvezi(stavke, naziv="Lista 2023", datum_donosenja=datetime.date(2023, 3, 10), aktivna=True)
@@ -273,6 +299,26 @@ class EkraniTests(RegistarMixin, TestCase):
                                   trajno=True)
         self.assertContains(self.client.get(reverse("arhiva:kategorije")), "Izveštaji o radu")
         self.assertContains(self.client.get(reverse("arhiva:pisarnica")), "26. Izveštaji o radu · Trajno")
+
+    def test_lista_prikazuje_duplikate_kao_u_odobrenoj_listi(self):
+        verzija = VerzijaListe.objects.create(naziv="Lista 2022", aktivna=True, broj_saglasnosti="02-375/2")
+        grupa = verzija.grupe.create(redosled=1, klasifikaciona_oznaka="20", naziv="Investicije")
+        prvi = Kategorija.objects.create(verzija=verzija, grupa=grupa, redni_broj=80, naziv="Investicioni krediti",
+                                         rok_tekst="Trajno", trajno=True)
+        Kategorija.objects.create(verzija=verzija, grupa=grupa, redni_broj=100, naziv="Investicioni krediti",
+                                  rok_tekst="Trajno", trajno=True, duplikat_od=prvi, aktivna=False)
+        Kategorija.objects.create(verzija=verzija, grupa=grupa, redni_broj=81, naziv="Atesti", rok_tekst="Trajno",
+                                  trajno=True)
+        strana = self.client.get(reverse("arhiva:kategorije"))
+        self.assertContains(strana, "Duplikat stavke 80.")
+        self.assertContains(strana, "Ponavlja se kao 100.")
+        self.assertContains(strana, "02-375/2")
+        self.assertContains(strana, 'id="KategorijeTable"')
+        self.assertEqual([k.redni_broj for k in strana.context["kategorije"]], [80, 81, 100])
+        samo = self.client.get(reverse("arhiva:kategorije"), {"duplikati": "da"}).context["kategorije"]
+        self.assertEqual([k.redni_broj for k in samo], [80, 100])
+        bez = self.client.get(reverse("arhiva:kategorije"), {"duplikati": "ne"}).context["kategorije"]
+        self.assertEqual([k.redni_broj for k in bez], [80, 81])
 
     def test_izbor_oj_po_centrima_sa_nazivom_iz_kadrova(self):
         from arhiva import oj

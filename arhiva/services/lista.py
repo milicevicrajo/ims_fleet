@@ -32,6 +32,50 @@ ISTI_DOKUMENT = {
     "Ulazni računi": re.compile(r"ulazn\w*\s+račun", re.I),
 }
 
+# Ispravke kucanja (od 09.12.2026.). Odobrena Lista se primenjuje kakva jeste — iste stavke (i duplikati), isti redni
+# brojevi i rokovi; u aplikaciji se ispravljaju samo slovne greške, razmaci, zarezi i zagrade. Izvorni tekst ostaje u
+# odobrenom dokumentu (`VerzijaListe.izvor`). Reči se menjaju samo cele.
+ISPRAVKE_KUCANJA = [
+    ("sradnji", "saradnji"), ("direkora", "direktora"), ("novačnim", "novčanim"), ("osnosno", "odnosno"),
+    ("rasporedjivanju", "raspoređivanju"), ("sprovodjenjem", "sprovođenjem"), ("sprovodjenju", "sprovođenju"),
+    ("Gradjevinske", "Građevinske"), ("kanditaima", "kandidatima"), ("dokumantacija", "dokumentacija"),
+    ("oduke", "odluke"), ("sudijskih", "studijskih"), ("izvoru u naučno", "izboru u naučno"),
+    ("Prepisak", "Prepiska"), ("komercionalno", "komercijalno"), ("komercionalni", "komercijalni"),
+    ("sistematskog", "sistemskog"), ("dokumentaciona sredstva", "dokumentacija sredstava"), ("AOP-A", "AOP-a"),
+    ("ZNR-om I PPZ-om", "ZNR-om i PPZ-om"), ("o privremeno odsutnog radnika", "o privremeno odsutnom radniku"),
+]
+_ISPRAVKE = [(re.compile(rf"(?<!\w){re.escape(pogresno)}(?!\w)"), ispravno) for pogresno, ispravno in ISPRAVKE_KUCANJA]
+
+
+def ispravi_kucanje(tekst):
+    """Naziv bez slovnih grešaka i sa ispravnim razmacima, zarezima i zagradama; smisao se ne menja."""
+    t = _cist(tekst)
+    for obrazac, ispravno in _ISPRAVKE:
+        t = obrazac.sub(ispravno, t)
+    t = re.sub(r"\(\s+", "(", t)
+    t = re.sub(r"\s+\)", ")", t)
+    t = re.sub(r"(\w)\(", r"\1 (", t)
+    t = re.sub(r"\s+,", ",", t)
+    t = re.sub(r",(?=[^\s\d])", ", ", t)
+    t = t.rstrip(" ,;:")
+    if t.count("(") == t.count(")") + 1 and t.rfind("(") > t.rfind(")"):
+        t += ")"  # „(od 2014. u elektronskom obliku”
+    elif t.count(")") == t.count("(") + 1 and t.endswith(")"):
+        t = t[:-1].rstrip()  # „žalbe na takse i sl.)”
+    return t
+
+
+def oblik_godina(broj):
+    """2, 3, 4 (i 22–24, 32–34 …) godine; ostalo godina (1, 5–20, 21, 25 …)."""
+    return "godine" if broj % 10 in (2, 3, 4) and not 12 <= broj % 100 <= 14 else "godina"
+
+
+def ispravi_rok(tekst):
+    """„5 godine” → „5 godina”, „3 godina” → „3 godine”; ostatak roka ostaje kakav jeste."""
+    t = _cist(tekst)
+    return re.sub(r"^(\d+)\s+godin[aeu]?\b", lambda m: f"{m.group(1)} {oblik_godina(int(m.group(1)))}", t, flags=re.I)
+
+
 PRIORITETI = [
     ("isti_naziv_razlicit_rok", "Isti naziv, različit rok",
      "Odlučiti da li je razlika u roku namerna (različita služba) ili greška."),
@@ -158,9 +202,7 @@ def _rok(stavka):
         return
     broj, rec, ostatak = int(m.group(1)), m.group(2).lower(), m.group(3).strip(" ,")
     stavka.rok_godina = broj
-    # 2, 3, 4 (i 22–24, 32–34 …) godine; ostalo godina (1, 5–20, 21, 25 …)
-    ispravno = "godine" if broj % 10 in (2, 3, 4) and not 12 <= broj % 100 <= 14 else "godina"
-    stavka.pravopis = rec != ispravno
+    stavka.pravopis = rec != oblik_godina(broj)
     if not ostatak:
         return
     stavka.napomena_roka = ostatak
@@ -306,16 +348,39 @@ def uvezi(stavke, *, naziv, datum_donosenja=None, izvor="", aktivna=False, koris
     for s in stavke:
         if s.grupa_redosled not in grupe:
             grupe[s.grupa_redosled] = GrupaKategorija.objects.create(
-                verzija=verzija, redosled=s.grupa_redosled, klasifikaciona_oznaka=s.oznaka, naziv=s.grupa)
+                verzija=verzija, redosled=s.grupa_redosled, klasifikaciona_oznaka=s.oznaka,
+                naziv=ispravi_kucanje(s.grupa))
     kategorije = {}
     for s in stavke:
         kategorije[s.redni_broj] = Kategorija.objects.create(
-            verzija=verzija, grupa=grupe[s.grupa_redosled], redni_broj=s.redni_broj, naziv=s.naziv,
-            rok_tekst=s.rok_tekst, rok_godina=s.rok_godina, trajno=s.trajno, operativno=s.operativno,
+            verzija=verzija, grupa=grupe[s.grupa_redosled], redni_broj=s.redni_broj, naziv=ispravi_kucanje(s.naziv),
+            rok_tekst=ispravi_rok(s.rok_tekst), rok_godina=s.rok_godina, trajno=s.trajno, operativno=s.operativno,
             pocetak_roka=s.pocetak_roka, napomena_roka=s.napomena_roka)
     for duplikat, prvi in duplikati(stavke).items():
         Kategorija.objects.filter(pk=kategorije[duplikat].pk).update(duplikat_od=kategorije[prvi], aktivna=False)
     return verzija
+
+
+@transaction.atomic
+def ispravi_verziju(verzija, *, sacuvaj=True):
+    """Ispravke kucanja na već uvezenoj verziji (grupe i kategorije); redni brojevi, rokovi i duplikati ostaju.
+    Vraća spisak izmena (šta, staro, novo)."""
+    izmene = []
+    for g in GrupaKategorija.objects.filter(verzija=verzija).order_by("redosled"):
+        novo = ispravi_kucanje(g.naziv)
+        if novo != g.naziv:
+            izmene.append((f"grupa {g.klasifikaciona_oznaka}", g.naziv, novo))
+            if sacuvaj:
+                GrupaKategorija.objects.filter(pk=g.pk).update(naziv=novo)
+    for k in Kategorija.objects.filter(verzija=verzija).order_by("redni_broj"):
+        naziv, rok = ispravi_kucanje(k.naziv), ispravi_rok(k.rok_tekst)
+        if naziv != k.naziv:
+            izmene.append((f"{k.redni_broj}.", k.naziv, naziv))
+        if rok != k.rok_tekst:
+            izmene.append((f"{k.redni_broj}. rok", k.rok_tekst, rok))
+        if sacuvaj and (naziv, rok) != (k.naziv, k.rok_tekst):
+            Kategorija.objects.filter(pk=k.pk).update(naziv=naziv, rok_tekst=rok)
+    return izmene
 
 
 def izvestaj_xlsx(stavke, sporne, putanja, *, naslov="Lista kategorija — sporne stavke"):

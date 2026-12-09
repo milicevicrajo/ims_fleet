@@ -115,6 +115,19 @@ def excel(a, filteri):
     _list(wb, "Organizacione jedinice", "", filteri, ["Organizaciona jedinica", *zaglavlje[1:]], redovi(a["oj"]),
           sirine=[48] + sirine[1:])
     _list(wb, "Radni odnos", "", filteri, ["Vrsta radnog odnosa", *zaglavlje[1:]], redovi(a["odnos"]), sirine=sirine)
+    p = a.get("prijemi")
+    if p:
+        redovi_p = [[r["godina"], r["ukupno"], r["prevedeno"], r["odmah"], r["zene"], r["muski"], r["radi"]]
+                    for r in sorted(p["godine"], key=lambda r: r["godina"])]
+        if p["nepoznat"]:
+            n = p["nepoznat"]
+            redovi_p.append(["Datum nije upisan", n["ukupno"], n["prevedeno"], n["odmah"], n["zene"], n["muski"], n["radi"]])
+        ws, prvi, poslednji = _list(
+            wb, "Prijem za stalno", f"ugovor na neodređeno po godini početka — {p['obuhvat']}, i bivši radnici",
+            filteri, ["Godina", "Primljeno za stalno", "Prevedeno sa određenog", "Odmah na neodređeno", "Žene",
+                      "Muškarci", "Danas radi"], redovi_p, sirine=[20, 14, 16, 16, 10, 11, 12])
+        _grafikon(ws, "Prijem za stalno po godinama", prvi, poslednji - (1 if p["nepoznat"] else 0), (3, 4),
+                  f"I{prvi}", slozen=True)
     _list(wb, "Razvrstavanje", "kako je svako zanimanje razvrstano u stepen spreme — za proveru", filteri,
           ["Stepen", "Prepoznato iz", "Zanimanje", "Škola", "Broj zaposlenih"],
           [[stepen, izvor or "—", zanimanje, skola, broj] for (stepen, izvor, zanimanje, skola), broj in a["razvrstavanje"]],

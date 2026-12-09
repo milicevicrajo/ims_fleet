@@ -12,7 +12,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -416,7 +416,8 @@ def partneri_predlozi(request):
 
 
 class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequiredMixin, TemplateView):
-    """Šifarnik: Lista kategorija sa rokovima čuvanja (aktivna verzija ili izabrana)."""
+    """Šifarnik: Lista kategorija sa rokovima čuvanja (aktivna verzija ili izabrana), sa rednim brojevima i
+    duplikatima kako je odobrena; pretraga i stranice u tabeli (DataTable)."""
 
     template_name = "arhiva/kategorije.html"
 
@@ -426,9 +427,13 @@ class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequi
         verzije = VerzijaListe.objects.all()
         verzija = verzije.filter(pk=g.get("verzija")).first() if (g.get("verzija") or "").isdigit() else None
         verzija = verzija or verzije.filter(aktivna=True).first() or verzije.first()
-        qs = Kategorija.objects.filter(verzija=verzija).select_related("grupa", "duplikat_od") if verzija else Kategorija.objects.none()
-        for rec in (g.get("q") or "").split():
-            qs = qs.filter(naziv__icontains=rec)
+        qs = (Kategorija.objects.filter(verzija=verzija).select_related("grupa", "duplikat_od")
+              .prefetch_related("duplikati") if verzija else Kategorija.objects.none())
+        duplikati = g.get("duplikati", "")
+        if duplikati == "da":
+            qs = qs.filter(Q(duplikat_od__isnull=False) | Q(duplikati__isnull=False)).distinct()
+        elif duplikati == "ne":
+            qs = qs.filter(duplikat_od__isnull=True)
         rok = g.get("rok", "")
         if rok == "trajno":
             qs = qs.filter(trajno=True, operativno=False)
@@ -440,9 +445,12 @@ class KategorijeView(ArhivaContextMixin, LoginRequiredMixin, RolePermissionRequi
             qs = qs.exclude(pocetak_roka=Kategorija.PocetakRoka.ZAVRSETAK_PREDMETA)
         if (g.get("grupa") or "").isdigit():
             qs = qs.filter(grupa_id=g["grupa"])
+        sve = Kategorija.objects.filter(verzija=verzija)
         ctx.update(title="Lista kategorija", verzija=verzija, verzije=verzije, kategorije=qs.order_by("redni_broj"),
                    grupe=GrupaKategorija.objects.filter(verzija=verzija) if verzija else [],
-                   filteri={"q": g.get("q", ""), "rok": rok, "grupa": g.get("grupa", "")})
+                   ukupno=sve.count(), broj_duplikata=sve.filter(duplikat_od__isnull=False).count(),
+                   filteri={"rok": rok, "grupa": g.get("grupa", ""), "duplikati": duplikati,
+                            "verzija": g.get("verzija", "")})
         return ctx
 
 

@@ -51,7 +51,7 @@ Vodi **zaposlene i njihovo radno vreme**:
 |---|---|
 | **Zaposleni** | Evidencija, CV stavke, ispravka prikaza imena |
 | **Radna lista** | Mesečna evidencija sati po šiframa posla, topli obrok, terenski dodatak; predlog popunjavanja iz prolazaka, putnih naloga, bolovanja, praznika i slave (K-11) |
-| **Analitika zaposlenih** | Od 05.10.2026.: pol, starosna piramida i histogram, rasponi po deset godina, prosečna starost (ukupno, žene, muškarci), stručna sprema (izvedena iz zanimanja), starost po spremi, staž u Institutu, radni odnos i OJ; PDF fajl (A4, zaglavlje i broj strane na svakoj strani) i Excel ([K-10](../obracuni/06-06-kadrovi.md)) |
+| **Analitika zaposlenih** | Od 05.10.2026.: pol, starosna piramida i histogram, rasponi po deset godina, prosečna starost (ukupno, žene, muškarci), stručna sprema (izvedena iz zanimanja), starost po spremi, staž u Institutu, radni odnos i OJ; od 09.12.2026. i **prijem za stalno po godinama** (ugovor na neodređeno, za ceo Institut uz `hr:analitika_view_all`); PDF fajl (A4, zaglavlje i broj strane na svakoj strani) i Excel ([K-10](../obracuni/06-06-kadrovi.md)) |
 | **Evidencija prolazaka** | Od 05.10.2026. za dan sa problemom ili bez prolaza na radni dan upisuje se **komentar** (vidi se i u prilogu). Prikaz dnevnih sati iz sistema kontrole pristupa, uz spisak problema; od 01.10.2026. štampa se i kao **prilog radne liste** (A4 uspravno: svaki prolaz sa vremenom, sati po danu, praznici, bolovanja, putni nalozi, potpisi zaposlenog i rukovodioca). Ako izvor prolazaka nije dostupan, prilog to piše i ne prilaže se. |
 | **Godišnji odmori** | Dodele i rešenja preuzeti iz obračuna zarada |
 | **Bolovanja** | Uvoz RFZO Excel izvoza, povezivanje po JMBG na aktivno zaposlenje osobe |

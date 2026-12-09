@@ -2344,7 +2344,7 @@ Vodi **zaposlene i njihovo radno vreme**:
 |---|---|
 | **Zaposleni** | Evidencija, CV stavke, ispravka prikaza imena |
 | **Radna lista** | Mesečna evidencija sati po šiframa posla, topli obrok, terenski dodatak; predlog popunjavanja iz prolazaka, putnih naloga, bolovanja, praznika i slave (K-11) |
-| **Analitika zaposlenih** | Od 05.10.2026.: pol, starosna piramida i histogram, rasponi po deset godina, prosečna starost (ukupno, žene, muškarci), stručna sprema (izvedena iz zanimanja), starost po spremi, staž u Institutu, radni odnos i OJ; PDF fajl (A4, zaglavlje i broj strane na svakoj strani) i Excel ([K-10](#66-kadrovi--obračuni)) |
+| **Analitika zaposlenih** | Od 05.10.2026.: pol, starosna piramida i histogram, rasponi po deset godina, prosečna starost (ukupno, žene, muškarci), stručna sprema (izvedena iz zanimanja), starost po spremi, staž u Institutu, radni odnos i OJ; od 09.12.2026. i **prijem za stalno po godinama** (ugovor na neodređeno, za ceo Institut uz `hr:analitika_view_all`); PDF fajl (A4, zaglavlje i broj strane na svakoj strani) i Excel ([K-10](#66-kadrovi--obračuni)) |
 | **Evidencija prolazaka** | Od 05.10.2026. za dan sa problemom ili bez prolaza na radni dan upisuje se **komentar** (vidi se i u prilogu). Prikaz dnevnih sati iz sistema kontrole pristupa, uz spisak problema; od 01.10.2026. štampa se i kao **prilog radne liste** (A4 uspravno: svaki prolaz sa vremenom, sati po danu, praznici, bolovanja, putni nalozi, potpisi zaposlenog i rukovodioca). Ako izvor prolazaka nije dostupan, prilog to piše i ne prilaže se. |
 | **Godišnji odmori** | Dodele i rešenja preuzeti iz obračuna zarada |
 | **Bolovanja** | Uvoz RFZO Excel izvoza, povezivanje po JMBG na aktivno zaposlenje osobe |
@@ -5791,7 +5791,7 @@ Elektronski delovodnik počinje 01.01.2028. (pomereno sa 01.01.2027, revizija pl
 | Detalj upisa | `/arhiva/predmeti/<id>/` | Podaci, fajlovi (PDF se otvara u novoj kartici, ostalo se preuzima), akti sa podbrojevima, potpis i slanje (zahtevi za potpis sa ishodom provere, slanja), istorija (ko, kada, šta); dugmad Izmeni, novi akt (podbroj, uz fajl), dodaj fajlove, **Pošalji na potpis**, **Pošalji**, storno. U uvezenoj i zaključenoj knjizi samo čitanje. |
 | Izmena upisa | `/arhiva/predmeti/<id>/izmena/` | Predmet, firme, klasifikaciona oznaka, napomena. **Broj, datum i OJ se ne menjaju** — pogrešni se ispravljaju stornom i novim upisom. Svaka izmena ide u istoriju kao „staro → novo”. |
 | Partneri (prečica) | `/ugovori/partneri/` | Spisak partnera iz Ugovora — centralni šifarnik firmi; Arhiva nema svoj adresar. Odeljak 6. |
-| **Lista kategorija** | `/arhiva/kategorije/` | Šifarnik sa rokovima čuvanja, po verziji. Filteri po grupi i vrsti roka. Duplikati su označeni i ne nude se pri izboru. |
+| **Lista kategorija** | `/arhiva/kategorije/` | Šifarnik sa rokovima čuvanja, po verziji — **redni brojevi i stavke kako ih je odobrio Državni arhiv**, i duplikati (obaveza; od 09.12.2026.). Tabela sa pretragom, redosledom i stranicama (DataTable, 100 po strani). Duplikat je obeležen („Duplikat stavke 75.”, žuti red), a prva stavka „Ponavlja se kao 96.”; pri izboru se nudi samo prva. Filteri po obrascu aplikacije: verzija, grupa, vrsta roka, duplikati (sve / samo stavke koje se ponavljaju / bez duplikata). U zaglavlju broj i datum saglasnosti. |
 | **Arhivska knjiga** | `/arhiva/arhivska-knjiga/` | Kao u Kancelarku: 11 rubrika obrasca AK. Okvir sa sledećim rednim brojem i rokom prepisa (30.04.). Filteri: pretraga, godina nastanka, status (spremni za izlučivanje, treba poslati arhivu, poslato arhivu, uništeno), nosač; 10/25/50/100 po strani. **Štampaj** (nova kartica), **Izvoz u Excel** i **PDF prepis** (nova kartica) uz primenjene filtere. Odeljak 7. |
 | Novi upis / izmena | `/arhiva/arhivska-knjiga/upis/`, `/arhiva/arhivska-knjiga/<id>/` | Rubrike u tri dela: materijal (2–7, kategorija iz Liste popunjava 5–7), količina i lokacija (8–9, prema nosaču), zapisnik i primedba (10–11). „Sačuvaj i upiši sledeći”. Redni broj se ne menja. |
 | Podešavanja arhivske knjige | `/arhiva/arhivska-knjiga/podesavanja/` | Podaci o stvaraocu (zaglavlje prepisa: naziv, sedište, matični broj, PIB, JBKJS, ovlašćeno i odgovorno lice, nadležni arhiv) i poslednji redni broj ranije knjige. |
@@ -5860,6 +5860,7 @@ Uvoz: `manage.py import_lista_kategorija <fajl>` (`arhiva/services/lista.py`).
 | Ulaz | Word `.docx` (tabela: redni broj, klasifikaciona oznaka, kategorija, rok) ili Excel sa istim kolonama, npr. očišćena lista od arhiviste. Stari `.doc` se prvo sačuva kao `.docx`. Red bez rednog broja je **grupa** i nosi klasifikacionu oznaku. |
 | Rok | „Trajno", „Trajno operativno", „N godina", i „N godina" uz događaj od kog rok teče (prestanak važenja, istek zakupa, okončanje postupka…). Rok koji ne može da se izračuna (npr. „70 godina osim Trajno kod istaknutih ličnosti") dobija „određuje se pojedinačno". |
 | Verzije | Svaki uvoz pravi novu verziju. Stare se ne menjaju. Aktivna (`--aktivna`) je samo jedna i samo se ona nudi pri zavođenju. |
+| Ispravke kucanja | Od 09.12.2026. Lista se primenjuje kakva je odobrena — iste stavke, redni brojevi, rokovi i duplikati — a u aplikaciji se ispravljaju samo slovne greške (`ISPRAVKE_KUCANJA`: „sradnji”, „novačnim”, „oduke”, „komercionalno”…), razmaci, zarezi i zagrade (`ispravi_kucanje`) i oblik reči u roku („5 godine” → „5 godina”, `ispravi_rok`). Uvoz ih primenjuje sam; na već uvezenoj verziji: `manage.py ispravi_listu_kategorija [--verzija N] [--proba]`. Na Listi od 10.03.2022: 38 ispravki. Izvorni tekst ostaje u odobrenom dokumentu. |
 | Duplikati | Ista stavka u istoj grupi sa istim rokom označava se kao duplikat prve i ne nudi se pri izboru. Ista stavka sa različitim rokom se ne označava, nego ide arhivisti na odluku. „Ista” znači: nazivi se poklapaju bar 97 %, a reči po kojima se razlikuju i same liče („sistemskog” / „sistematskog”). „… iz oblasti BZR” i „… iz oblasti ZOP” nisu iste stavke (ispravljeno 08.12.2026: stavka 415 je bila pogrešno sakrivena kao duplikat stavke 400). |
 | Izveštaj | `--izvestaj sporne.xlsx` (uz `--samo-izvestaj` bez upisa u bazu). List „Sporne stavke" je poređan po važnosti: isti naziv sa različitim rokom; isti dokument sa različitim rokom (ulazni/izlazni računi 10 i 5 godina); duplikati; neobična klasifikaciona oznaka (426); nejasan rok; rok koji teče od događaja; „trajno operativno"; isti naziv u više grupa; pravopis roka. List „Sve kategorije" prikazuje kako je pročitana svaka stavka. |
 | Važeća Lista | Doneta **10.03.2022.** (pečat na prvoj strani overenog PDF-a; „2023” u imenu fajla `Lista-kategorija 10.03.2023.docx` je greška). Saglasnost Državnog arhiva Srbije **br. 02-375/2 od 18.03.2022.** (pečat na poslednjoj strani); po čl. 4 važi od dana saglasnosti. 454 kategorije u 23 grupe, 33 sporne stavke (izveštaj: `aRhiva-docs/Lista kategorija - sporne stavke za odluku.xlsx`). **Uvezena u IMS_ERP 08.12.2026.** kao aktivna verzija „Lista kategorija od 10.03.2022.”, sa brojem i datumom saglasnosti (rubrika 7 arhivske knjige). |
@@ -16853,10 +16854,44 @@ ide u **PDF fajl** (A4 uspravno, `hr/services/analitika_pdf.py`, biblioteka `rep
 logom i podnožje „Strana X od Y” na svakoj strani, vektorski grafikoni, onoliko strana koliko sadržaj traži; i u
 Excel (list po celini, sa grafikonima). Font je Arial iz Windowsa (zbog č, ć, đ); na drugom sistemu DejaVu Sans.
 
+#### 4a. Prijem za stalno po godinama (od 09.12.2026.) [P]
+
+Koliko je radnika u kojoj godini dobilo **ugovor na neodređeno** (`prijemi_za_stalno`). Izvor su periodi rada iz
+Kadrovi → Ugovori (`UgovorZaposlenog`, kadrovska baza `RadStaz`): samo radni odnos i redovi koji postoje u izvoru.
+
+```text
+Period na neodređeno = kraj perioda u kadrovskoj bazi 01.01.3000. (na_neodredjeno)
+Godina prijema       = godina početka tog perioda (pre 1920. — „datum nije upisan”)
+Prevedeno sa određenog = radnik ima raniji period u radnom odnosu; inače „odmah na neodređeno”
+Danas radi           = radnik je aktivan u kadrovskoj bazi
+```
+
+Radnik u kadrovskoj bazi ima najviše jedan period na neodređeno i to je uvek poslednji (provereno 09.12.2026: 268
+radnika, nijedan sa dva). Broje se i radnici koji su otišli. **Obuhvat:** sa `hr:analitika_view_all` ceo Institut
+(i periodi bez povezanog zaposlenog), inače obuhvat korisnika; izbor OJ ne utiče, jer se OJ u vreme prijema ne zna
+pouzdano. Prikaz: dve kartice (ukupno i poslednjih pet godina sa godišnjim prosekom), stubići za 15 godina, ispod njih tabela
+po godinama u harmonici, sklopljena (ukupno, prevedeno, odmah, žene, muškarci, danas radi); isto u PDF-u i u Excelu (list „Prijem za
+stalno”). Ispod tabele je druga harmonika, „Spisak primljenih po godinama”: za svaku godinu posebna harmonika sa
+imenom i prezimenom iz kadrovske baze, datumom prijema, načinom (prevedeno sa određenog / odmah na neodređeno) i da li
+radnik danas radi. Spisak je samo na ekranu, ne u PDF-u ni u Excelu.
+
+**Ograničenje:** ako je radniku pri odlasku period zatvoren datumom odlaska, baza više ne pokazuje da je bio na
+neodređeno — za ranije godine broj može biti manji od stvarnog. Bivši radnici koji nisu u šifarniku zaposlenih
+nemaju pol (napomena ispod tabele).
+
+**Kontrolni primer:** radnica na određeno od 2022, na neodređeno od 01.03.2024; radnik odmah na neodređeno od
+01.09.2024; bivši radnik na neodređeno od 2019; period sa datumom 01.01.1900; period van radnog odnosa (ne broji se).
+Rezultat: 2024 — 2 (prevedeno 1, odmah 1, žene 1, muškarci 1, danas radi 2); 2019 — 1 (danas radi 0); datum nije
+upisan 1; ukupno 4.
+
+**Provera na IMS_ERP (09.12.2026.), ceo Institut:** ukupno 268 (6 bez datuma); od 2022. 34 (2022: 15, 2023: 3,
+2024: 9, 2025: 6, 2026: 1), svi prevedeni sa određenog.
+
 #### 5. Status pouzdanosti
 
 Pol, starost i staž su direktno iz kadrovske baze. **Stručna sprema je izvedena** iz teksta zanimanja i nije
-zvanični stepen — za zvanične izveštaje potrebno je polje stepena u kadrovskoj bazi (Q28).
+zvanični stepen — za zvanične izveštaje potrebno je polje stepena u kadrovskoj bazi (Q28). **Prijem za stalno**
+je direktno iz perioda rada kadrovske baze; za ranije godine važi ograničenje iz 4a.
 
 ### Komentar na prolaze (od 05.10.2026.)
 

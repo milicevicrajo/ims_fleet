@@ -1493,10 +1493,44 @@ ide u **PDF fajl** (A4 uspravno, `hr/services/analitika_pdf.py`, biblioteka `rep
 logom i podnožje „Strana X od Y” na svakoj strani, vektorski grafikoni, onoliko strana koliko sadržaj traži; i u
 Excel (list po celini, sa grafikonima). Font je Arial iz Windowsa (zbog č, ć, đ); na drugom sistemu DejaVu Sans.
 
+### 4a. Prijem za stalno po godinama (od 09.12.2026.) [P]
+
+Koliko je radnika u kojoj godini dobilo **ugovor na neodređeno** (`prijemi_za_stalno`). Izvor su periodi rada iz
+Kadrovi → Ugovori (`UgovorZaposlenog`, kadrovska baza `RadStaz`): samo radni odnos i redovi koji postoje u izvoru.
+
+```text
+Period na neodređeno = kraj perioda u kadrovskoj bazi 01.01.3000. (na_neodredjeno)
+Godina prijema       = godina početka tog perioda (pre 1920. — „datum nije upisan”)
+Prevedeno sa određenog = radnik ima raniji period u radnom odnosu; inače „odmah na neodređeno”
+Danas radi           = radnik je aktivan u kadrovskoj bazi
+```
+
+Radnik u kadrovskoj bazi ima najviše jedan period na neodređeno i to je uvek poslednji (provereno 09.12.2026: 268
+radnika, nijedan sa dva). Broje se i radnici koji su otišli. **Obuhvat:** sa `hr:analitika_view_all` ceo Institut
+(i periodi bez povezanog zaposlenog), inače obuhvat korisnika; izbor OJ ne utiče, jer se OJ u vreme prijema ne zna
+pouzdano. Prikaz: dve kartice (ukupno i poslednjih pet godina sa godišnjim prosekom), stubići za 15 godina, ispod njih tabela
+po godinama u harmonici, sklopljena (ukupno, prevedeno, odmah, žene, muškarci, danas radi); isto u PDF-u i u Excelu (list „Prijem za
+stalno”). Ispod tabele je druga harmonika, „Spisak primljenih po godinama”: za svaku godinu posebna harmonika sa
+imenom i prezimenom iz kadrovske baze, datumom prijema, načinom (prevedeno sa određenog / odmah na neodređeno) i da li
+radnik danas radi. Spisak je samo na ekranu, ne u PDF-u ni u Excelu.
+
+**Ograničenje:** ako je radniku pri odlasku period zatvoren datumom odlaska, baza više ne pokazuje da je bio na
+neodređeno — za ranije godine broj može biti manji od stvarnog. Bivši radnici koji nisu u šifarniku zaposlenih
+nemaju pol (napomena ispod tabele).
+
+**Kontrolni primer:** radnica na određeno od 2022, na neodređeno od 01.03.2024; radnik odmah na neodređeno od
+01.09.2024; bivši radnik na neodređeno od 2019; period sa datumom 01.01.1900; period van radnog odnosa (ne broji se).
+Rezultat: 2024 — 2 (prevedeno 1, odmah 1, žene 1, muškarci 1, danas radi 2); 2019 — 1 (danas radi 0); datum nije
+upisan 1; ukupno 4.
+
+**Provera na IMS_ERP (09.12.2026.), ceo Institut:** ukupno 268 (6 bez datuma); od 2022. 34 (2022: 15, 2023: 3,
+2024: 9, 2025: 6, 2026: 1), svi prevedeni sa određenog.
+
 ### 5. Status pouzdanosti
 
 Pol, starost i staž su direktno iz kadrovske baze. **Stručna sprema je izvedena** iz teksta zanimanja i nije
-zvanični stepen — za zvanične izveštaje potrebno je polje stepena u kadrovskoj bazi (Q28).
+zvanični stepen — za zvanične izveštaje potrebno je polje stepena u kadrovskoj bazi (Q28). **Prijem za stalno**
+je direktno iz perioda rada kadrovske baze; za ranije godine važi ograničenje iz 4a.
 
 ## Komentar na prolaze (od 05.10.2026.)
 

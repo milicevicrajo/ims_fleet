@@ -371,6 +371,26 @@ def pdf(a, filteri):
                         zbir=["Ukupno", broj(a["ukupno"]), "100,0%", broj(s["zene"]), broj(s["muski"]),
                               procenat(s["udeo_zena"]), broj(s["prosek"])])]
 
+    p = a.get("prijemi")
+    if p:
+        redovi_p = [[f"{r['godina']}.", broj(r["ukupno"]), broj(r["prevedeno"]), broj(r["odmah"]), broj(r["zene"]),
+                     broj(r["muski"]), broj(r["radi"])] for r in p["godine"]]
+        if p["nepoznat"]:
+            n = p["nepoznat"]
+            redovi_p.append(["Datum nije upisan", broj(n["ukupno"]), broj(n["prevedeno"]), broj(n["odmah"]),
+                             broj(n["zene"]), broj(n["muski"]), broj(n["radi"])])
+        stubici = [{**r, "godina": str(r["godina"])[2:]} for r in p["grafikon"]]
+        sadrzaj += [CondPageBreak(80 * mm), *h2(
+            "Prijem za stalno po godinama",
+            f"Radnici koji su u godini dobili ugovor na neodređeno — {p['obuhvat']}, i bivši radnici; ne zavisi od OJ. "
+            f"Ukupno {p['ukupno']}; od {p['od_godine5']}. {p['poslednjih5']} (prosečno {broj(p['prosek5'])} godišnje)."
+            + (f" Za {p['bez_pola']} bivših radnika pol nije poznat (nisu u šifarniku zaposlenih)." if p["bez_pola"] else "")),
+            _stubici(stubici, KORISNO, 42 * mm, fontovi, naziv="godina"), Spacer(1, 2 * mm),
+            _tabela(["Godina", "Za stalno", "Prevedeno sa određenog", "Odmah na neodređeno", "Žene", "Muškarci",
+                     "Danas radi"], redovi_p,
+                    [30 * mm, 20 * mm, 34 * mm, 34 * mm, 18 * mm, 20 * mm, KORISNO - 156 * mm], fontovi,
+                    zbir=["Ukupno", broj(p["ukupno"]), "", "", "", "", ""])]
+
     napomena = ("<b>Napomena o stručnoj spremi:</b> kadrovska baza nema stepen spreme kao posebno polje, pa se on izvodi "
                 "iz naziva zanimanja: „doktor” → VIII; „master”, „dipl.”, fakultet → VII; „strukovni”, „inženjer”, viša "
                 "škola → VI; „specijalista” → V; „tehničar”, gimnazija, srednja škola → IV; zanati (bravar, mehaničar, "

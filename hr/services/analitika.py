@@ -145,6 +145,68 @@ def _po(osobe_, kljuc, redosled=None, ukupno=None):
     return [_red(naziv, grupe.get(naziv, []), ukupno) for naziv in nazivi if redosled is None or grupe.get(naziv)]
 
 
+GODINA_GRAFIKONA = 15
+
+
+def prijemi_za_stalno(periodi, na_dan=None):
+    """Prijem za stalno po godinama (od 09.12.2026.): koliko je radnika dobilo ugovor na neodređeno u kojoj godini.
+
+    `periodi` su periodi rada u radnom odnosu (`UgovorZaposlenog`) kao torke
+    (šifra radnika, datum od, na neodređeno, radnik aktivan, pol[, ime i prezime]). Kadrovska baza radniku vodi najviše jedan period
+    na neodređeno, i to poslednji; godina prijema je godina njegovog početka. „Prevedeni sa određenog” su imali raniji
+    period u Institutu, „odmah na neodređeno” nisu. Datum pre 1920. (izvor: 01.01.1900.) znači da datum nije upisan.
+    Svaki red godine nosi i spisak primljenih (`osobe`), po datumu prijema.
+    """
+    na_dan = na_dan or date.today()
+    po_radniku = defaultdict(list)
+    imena = {}
+    for sifra, od, neodredjeno, aktivan, pol, *ime in periodi:
+        po_radniku[sifra].append((od, neodredjeno, aktivan, normalizuj_pol(pol)))
+        if ime and ime[0]:
+            imena[sifra] = ime[0]
+    godine, nepoznat = defaultdict(Counter), Counter()
+    osobe = defaultdict(list)  # godina (None: datum nije upisan) -> primljeni
+    for sifra, redovi in po_radniku.items():
+        redovi.sort(key=lambda r: r[0])
+        for i, (od, neodredjeno, aktivan, pol) in enumerate(redovi):
+            if not neodredjeno:
+                continue
+            godina = None if od.year < 1920 else od.year
+            osobe[godina].append({"ime": imena.get(sifra) or f"šifra {sifra}", "sifra": sifra,
+                                  "datum": od if godina else None, "prevedeno": bool(i), "radi": bool(aktivan)})
+            brojac = nepoznat if godina is None else godine[godina]
+            brojac["ukupno"] += 1
+            brojac["prevedeno" if i else "odmah"] += 1
+            brojac["radi"] += bool(aktivan)
+            brojac[{"F": "zene", "M": "muski"}.get(pol, "bez_pola")] += 1
+
+    def red(godina, brojac):
+        return {"godina": godina, **{k: brojac.get(k, 0) for k in ("ukupno", "prevedeno", "odmah", "radi", "zene",
+                                                                    "muski")}}
+
+    def sa_osobama(godina, brojac):
+        r = red(godina, brojac)
+        r["osobe"] = sorted(osobe[None if godina == "datum nije upisan" else godina],
+                            key=lambda o: (o["datum"] or date.min, o["ime"]))
+        return r
+
+    grafikon = [red(g, godine.get(g, Counter())) for g in range(na_dan.year - GODINA_GRAFIKONA + 1, na_dan.year + 1)]
+    najvise = max((r["ukupno"] for r in grafikon), default=0) or 1
+    for r in grafikon:
+        r["sirina"] = round(r["ukupno"] * 100 / najvise, 1)
+    poslednjih5 = [godine.get(g, Counter())["ukupno"] for g in range(na_dan.year - 4, na_dan.year + 1)]
+    return {
+        "godine": [sa_osobama(g, godine[g]) for g in sorted(godine, reverse=True)],
+        "grafikon": grafikon,
+        "nepoznat": sa_osobama("datum nije upisan", nepoznat) if nepoznat else None,
+        "ukupno": sum(b["ukupno"] for b in godine.values()) + nepoznat["ukupno"],
+        # Bivši radnici koji nisu u šifarniku zaposlenih nemaju pol — nisu ni u kolonama žene/muškarci.
+        "bez_pola": sum(b["bez_pola"] for b in godine.values()) + nepoznat["bez_pola"],
+        "poslednjih5": sum(poslednjih5), "od_godine5": na_dan.year - 4,
+        "prosek5": (Decimal(sum(poslednjih5)) / 5).quantize(Decimal("0.1"), ROUND_HALF_UP),
+    }
+
+
 def analitika(employees, na_dan=None):
     na_dan = na_dan or date.today()
     svi = osobe(employees, na_dan)

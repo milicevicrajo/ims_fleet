@@ -1,0 +1,7 @@
+<details class="an-harmonika">
+<summary><i class="mdi mdi-chevron-right" aria-hidden="true"></i> {{ naslov }} <span class="an-napomena">({{ r.ukupno }})</span></summary>
+<table class="an-tabela">
+  <thead><tr><th class="n">R. br.</th><th>Ime i prezime</th><th>Datum prijema</th><th>Kako</th><th>Danas radi</th></tr></thead>
+  <tbody>{% for o in r.osobe %}<tr><td class="n">{{ forloop.counter }}.</td><td>{{ o.ime }}</td><td>{% if o.datum %}{{ o.datum|date:"d.m.Y." }}{% else %}—{% endif %}</td><td>{% if o.prevedeno %}prevedeno sa određenog{% else %}odmah na neodređeno{% endif %}</td><td>{% if o.radi %}da{% else %}ne{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+</details>

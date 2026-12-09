@@ -39,6 +39,16 @@ Grafikoni su CSS trake, pa se štampaju bez biblioteke.
   .an-legenda { display: flex; gap: 14px; font-size: .76rem; color: #475569; margin-top: 6px; }
   .an-legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .an-napomena { color: #64748b; font-size: .76rem; }
+  .an-harmonika { margin-top: 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+  .an-harmonika > summary { cursor: pointer; list-style: none; padding: 8px 12px; font-weight: 700; color: #14395b; font-size: .86rem; }
+  .an-harmonika > summary::-webkit-details-marker { display: none; }
+  .an-harmonika > summary .mdi { display: inline-block; transition: transform .15s; }
+  .an-harmonika[open] > summary .mdi { transform: rotate(90deg); }
+  .an-harmonika[open] > summary { border-bottom: 1px solid #e2e8f0; }
+  .an-harmonika > .an-tabela { margin: 0; }
+  .an-harmonika-godine { padding: 6px 10px 10px; }
+  .an-harmonika-godine .an-harmonika { margin-top: 6px; }
+  .an-harmonika-godine .an-harmonika > summary { font-size: .8rem; padding: 6px 10px; }
 </style>
 
 {% with s=a.sazetak %}
@@ -133,5 +143,38 @@ Grafikoni su CSS trake, pa se štampaju bez biblioteke.
     <tbody>{% for r in a.oj %}<tr><td>{{ r.naziv }}</td><td class="n">{{ r.ukupno }}</td><td class="n">{{ r.udeo }}%</td><td class="n">{{ r.zene }}</td><td class="n">{{ r.muski }}</td><td class="n">{% if r.udeo_zena is not None %}{{ r.udeo_zena }}%{% else %}—{% endif %}</td><td class="n">{{ r.prosek|default_if_none:"—" }}</td></tr>{% endfor %}</tbody>
   </table>
 </section>
+
+{% with p=a.prijemi %}{% if p %}
+<section class="an-blok" id="prijem-za-stalno">
+  <h3>Prijem za stalno po godinama</h3>
+  <p class="opis">Radnici koji su u godini dobili ugovor na neodređeno — {{ p.obuhvat }}, uključujući i one koji više ne rade. Ne zavisi od izbora OJ.</p>
+  <div class="an-kpi">
+    <div><div class="l">Ukupno za stalno</div><div class="v">{{ p.ukupno }}</div><div class="s">svih godina, iz kadrovske baze</div></div>
+    <div><div class="l">Od {{ p.od_godine5 }}.</div><div class="v">{{ p.poslednjih5 }}</div><div class="s">prosečno {{ p.prosek5 }} godišnje</div></div>
+  </div>
+  <div class="an-histogram">
+    {% for r in p.grafikon %}<div class="kol"><span class="broj">{{ r.ukupno }}</span><div class="stub" style="height: {{ r.sirina|unlocalize }}%"></div></div>{% endfor %}
+  </div>
+  <div class="an-histogram-ose">{% for r in p.grafikon %}<span>{{ r.godina|unlocalize }}</span>{% endfor %}</div>
+  <details class="an-harmonika">
+  <summary><i class="mdi mdi-chevron-right" aria-hidden="true"></i> Tabela po godinama <span class="an-napomena">({{ p.godine|length }} godina{% if p.nepoznat %} i bez datuma{% endif %} — prevedeni, odmah na neodređeno, pol, danas radi)</span></summary>
+  <table class="an-tabela">
+    <thead><tr><th>Godina</th><th class="n">Primljeno za stalno</th><th class="n">Prevedeno sa određenog</th><th class="n">Odmah na neodređeno</th><th class="n">Žene</th><th class="n">Muškarci</th><th class="n">Danas radi</th></tr></thead>
+    <tbody>{% for r in p.godine %}<tr><td>{{ r.godina|unlocalize }}.</td><td class="n">{{ r.ukupno }}</td><td class="n">{{ r.prevedeno }}</td><td class="n">{{ r.odmah }}</td><td class="n">{{ r.zene }}</td><td class="n">{{ r.muski }}</td><td class="n">{{ r.radi }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="text-muted">Nema perioda na neodređeno u kadrovskoj bazi.</td></tr>{% endfor %}
+    {% if p.nepoznat %}<tr><td>Datum nije upisan</td><td class="n">{{ p.nepoznat.ukupno }}</td><td class="n">{{ p.nepoznat.prevedeno }}</td><td class="n">{{ p.nepoznat.odmah }}</td><td class="n">{{ p.nepoznat.zene }}</td><td class="n">{{ p.nepoznat.muski }}</td><td class="n">{{ p.nepoznat.radi }}</td></tr>{% endif %}</tbody>
+    <tfoot><tr><td>Ukupno</td><td class="n">{{ p.ukupno }}</td><td colspan="5"></td></tr></tfoot>
+  </table>
+  </details>
+  <details class="an-harmonika">
+  <summary><i class="mdi mdi-chevron-right" aria-hidden="true"></i> Spisak primljenih po godinama <span class="an-napomena">({{ p.ukupno }} radnika — ime i prezime, datum prijema, kako, danas radi)</span></summary>
+  <div class="an-harmonika-godine">
+  {% for r in p.godine %}{% include "hr/_analitika_prijem_godina.html" with naslov=r.godina|unlocalize|add:"." %}{% endfor %}
+  {% if p.nepoznat %}{% include "hr/_analitika_prijem_godina.html" with r=p.nepoznat naslov="Datum nije upisan" %}{% endif %}
+  </div>
+  </details>
+  <p class="an-napomena mt-2">Godina prijema je početak perioda na neodređeno u kadrovskoj bazi (Kadrovi → Ugovori). „Prevedeno sa određenog” — radnik je pre toga već radio u Institutu. Ako je radniku pri odlasku period zatvoren datumom odlaska, baza više ne pokazuje da je bio na neodređeno, pa za ranije godine broj može biti manji od stvarnog.{% if p.bez_pola %} Za {{ p.bez_pola }} bivših radnika pol nije poznat (nisu u šifarniku zaposlenih), pa nisu u kolonama „Žene” i „Muškarci”.{% endif %}</p>
+</section>
+{% endif %}{% endwith %}
 
 <p class="an-napomena"><strong>Napomena o stručnoj spremi:</strong> kadrovska baza nema stepen spreme kao posebno polje, pa se on izvodi iz naziva zanimanja: „doktor” → VIII; „master”, „dipl.”, fakultet → VII; „strukovni”, „inženjer”, viša škola → VI; „specijalista” → V; „tehničar”, gimnazija, srednja škola → IV; zanati (bravar, mehaničar, vozač…) → III.{% if a.nerazvrstani %} Nije razvrstano: {{ a.nerazvrstani|length }} različitih zanimanja/škola — spisak je u Excelu, list „Razvrstavanje”.{% endif %}</p>
